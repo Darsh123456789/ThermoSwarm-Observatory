@@ -146,18 +146,25 @@ def fetch_celestrak():
     return parse_omm(recs, "celestrak")
 
 
+LAST_ERRORS = []
+
+
 def fetch_catalog():
-    """(source, catalogue) from the first provider that works."""
-    errors = []
+    """(source, catalogue) from the first provider that works. Failures of earlier providers are kept
+    in LAST_ERRORS (and logged by Sentinel) so a silent fallback can be diagnosed."""
+    errors = LAST_ERRORS
+    errors.clear()
     for name, fn in (("tracss", fetch_tracss), ("spacetrack", fetch_spacetrack_full),
                      ("celestrak", fetch_celestrak)):
         try:
             cat = fn()
             if cat is not None and len(cat) > 1000:
+                if errors:
+                    print("catalogue provider fallback:", "; ".join(errors), flush=True)
                 return name, cat
             errors.append(f"{name}: {0 if cat is None else len(cat)} objects")
         except Exception as ex:
-            errors.append(f"{name}: {ex}")
+            errors.append(f"{name}: {type(ex).__name__}: {str(ex)[:300]}")
     raise RuntimeError("no catalogue provider worked: " + "; ".join(errors))
 
 

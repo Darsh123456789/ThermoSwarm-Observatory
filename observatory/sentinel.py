@@ -41,7 +41,8 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
     log = {}
     if cat is None:
         source, cat = fetch_catalog()
-    log.update(source=source, objects=len(cat))
+    from .catalog import LAST_ERRORS
+    log.update(source=source, objects=len(cat), provider_errors=list(LAST_ERRORS))
     if hist is None:
         hist = update_history(cat, keep_days=45) if source else cat
     published_map = export_for_map(cat, source, MAP)
