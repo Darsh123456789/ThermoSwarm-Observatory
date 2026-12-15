@@ -216,3 +216,52 @@ def test_small_disk_closed_form_matches_quadrature():
         exact = col.pc_2d(m, S, hbr)
         col.SMALL_DISK = old
         assert abs(fast - exact) <= 0.005 * exact + 1e-300
+
+
+def test_window_box_and_slow_pairs_match_bruteforce():
+    """IV&V semantics: local minima only, TCA inside [start, end], rectangular UVW volumes per
+    primary (asymmetric), slow pairs kept when min_vrel=0, parallel == serial."""
+    from observatory.screening import screen, refine, _satrec_array, _jd_split, _uvw
+    epoch = pd.Timestamp("2026-01-01")
+    cat = random_catalog(90, epoch, seed=7)
+    # add a slow co-orbiting pair (3 m/s relative speed, range oscillating 2.8-5.5 km each orbit)
+    l1, l2 = make_tle(20001, epoch, C.RE_KM + 530, 0.0010, 60, 10, 0, 0.0)
+    m1, m2 = make_tle(20002, epoch, C.RE_KM + 530, 0.0014, 60, 10, 0, 0.0)
+    cat = pd.concat([cat, pd.DataFrame([dict(norad=20001, l1=l1, l2=l2, jd=_jd(epoch), perigee_km=520, apogee_km=540),
+                                        dict(norad=20002, l1=m1, l2=m2, jd=_jd(epoch), perigee_km=520, apogee_km=540)])],
+                    ignore_index=True)
+    rng = np.random.default_rng(1)
+    vols = {int(n): (0.4, float(rng.choice([25, 44])), float(rng.choice([25, 51]))) for n in cat.norad if rng.random() < 0.7}
+    start, end = epoch + pd.Timedelta("17min"), epoch + pd.Timedelta("2h")
+    ev, n = screen(cat, start, end=end, d_km=10.0, volumes=vols, max_alt_km=None, min_vrel=0.0)
+    ev2, _ = screen(cat, start, end=end, d_km=10.0, volumes=vols, max_alt_km=None, min_vrel=0.0, n_jobs=2)
+    key = lambda d: set(zip(d.i, d.j, d.tca.dt.round("1s")))
+    assert key(ev) == key(ev2)
+    # brute force: 2-s grid local minima, refined, then the same acceptance rules
+    sa, sats, keep = _satrec_array(cat)
+    times = pd.DatetimeIndex(start - pd.Timedelta("1min") + pd.to_timedelta(np.arange(0, 2 * 3600, 2.0), unit="s"))
+    jd, fr = _jd_split(times)
+    e, r, v = sa.sgp4(jd, fr)
+    truth = set()
+    ids = cat.norad.to_numpy()
+    for a in range(len(cat)):
+        d = np.linalg.norm(r[a + 1:] - r[a], axis=2)
+        for k in np.where(d.min(axis=1) < 80)[0]:
+            b = a + 1 + k
+            dd = d[k]
+            for l in np.where((dd[1:-1] < dd[:-2]) & (dd[1:-1] <= dd[2:]))[0] + 1:
+                x = refine(sats[a], sats[b], times[l], 4.0)
+                if not x or not x["local_min"] or not (start <= x["tca"] <= end):
+                    continue
+                r1, v1, r2, v2 = (np.array(x[q]) for q in ("r1", "v1", "r2", "v2"))
+                U, V, W = (q[0] for q in _uvw(r1[None], v1[None]))
+                U2, V2, W2 = (q[0] for q in _uvw(r2[None], v2[None]))
+                ra, rb = r2 - r1, r1 - r2
+                inb = lambda o, rel, B: o in vols and all(abs(rel @ q) <= lim for q, lim in zip(B, vols[o]))
+                if x["miss_km"] <= 10 or inb(int(ids[a]), ra, (U, V, W)) or inb(int(ids[b]), rb, (U2, V2, W2)):
+                    truth.add((min(ids[a], ids[b]), max(ids[a], ids[b]), x["tca"].round("1s")))
+    got = key(ev)
+    missing = {t for t in truth if not any(g[0] == t[0] and g[1] == t[1] and abs((g[2] - t[2]).total_seconds()) <= 2 for g in got)}
+    extra = {g for g in got if not any(g[0] == t[0] and g[1] == t[1] and abs((g[2] - t[2]).total_seconds()) <= 2 for t in truth)}
+    assert len(truth) >= 4 and not missing and not extra, (len(truth), missing, extra)
+    assert ((ev.i == 20001) & (ev.j == 20002)).any()          # slow pair reported

@@ -1,0 +1,65 @@
+name: ivv-screen
+
+# One-off verification: screen the TraCSS IV&V week (2025-01-01T12 to 2025-01-08T12) with our engine
+# on public element sets and compare with the Aerospace CSieve answer keys. Element sets stay on the
+# runner; only derived statistics and event lists are committed (store/ivv/).
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "Shorten the window to this many hours (blank = full week)"
+        required: false
+        default: ""
+      select:
+        description: "Element-set selections to screen"
+        required: false
+        default: "blind,matched"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ivv-screen
+  cancel-in-progress: false
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt astropy
+      - name: Download answer keys (release ivv-data)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/ivv
+          gh release download ivv-data -R "$GITHUB_REPOSITORY" -D /tmp/ivv
+          ls -la /tmp/ivv
+      - name: Screen and compare
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+          IVV_WORK: /tmp/ivv
+        run: |
+          H="${{ github.event.inputs.hours }}"
+          python scripts/ivv_screen.py /tmp/ivv/IVV_Releasable_Dataset_Spherical_DefaultHBR.csv.gz \
+            /tmp/ivv/IVV_Releasable_Dataset_SFSH_DiscreteHBR.csv.gz --jobs 4 \
+            --select "${{ github.event.inputs.select }}" ${H:+--hours $H}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ivv-screen-results
+          path: store/ivv/
+      - name: Commit derived results
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/ivv
+          git diff --cached --quiet && exit 0
+          git commit -m "IV&V screening verification ${{ github.event.inputs.hours && format('({0} h trial)', github.event.inputs.hours) || '(full week)' }}"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done

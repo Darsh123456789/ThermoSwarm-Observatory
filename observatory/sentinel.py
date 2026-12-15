@@ -7,6 +7,7 @@ Everything published is derived (event summaries, alerts) except the map catalog
 published only when it came from a CC0 / public source (TraCSS Open Data, CelesTrak).
 """
 import json
+import os
 import time
 
 import numpy as np
@@ -48,7 +49,7 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
 
     # ---- screening
     t0 = time.time()
-    ev, n_screened = screen(cat, now, hours=hours)
+    ev, n_screened = screen(cat, now, hours=hours, n_jobs=max(1, min(4, os.cpu_count() or 1)))
     log.update(screened=n_screened, screen_seconds=round(time.time() - t0, 1), approaches_5km=len(ev),
                coorbiting=len(ev.attrs.get("coorbiting", [])))
     em = ErrorModel.load()
@@ -129,7 +130,7 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
     # ---- publish
     keep = ["i", "j", "name_i", "name_j", "type_i", "type_j", "tca", "miss_km", "vrel_kms", "dR_km", "dT_km",
             "dN_km", "alt_km", "hbr_m", "sigT1_km", "sigT2_km", "pc_nominal", "pc_storm", "pc_max",
-            "cat_nominal", "cat_storm", "cat_max", "escalated", "diluted", "lead_h"]
+            "cat_nominal", "cat_storm", "cat_max", "escalated", "diluted", "covariance_diluted", "lead_h"]
     events = []
     if len(ev):
         top = ev.sort_values(["pc_max", "miss_km"], ascending=[False, True]).head(500)
@@ -144,7 +145,8 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
                   high=int((ev.cat_max == "high").sum()) if len(ev) else 0,
                   medium=int((ev.cat_max == "medium").sum()) if len(ev) else 0,
                   riskier=int(ev.escalated.sum()) if len(ev) else 0,
-                  diluted=int(ev.diluted.sum()) if len(ev) else 0)
+                  diluted=int(ev.diluted.sum()) if len(ev) else 0,
+                  covariance_diluted=int(ev.covariance_diluted.sum()) if len(ev) and "covariance_diluted" in ev else 0)
     out = dict(generated=str(now)[:19], horizon_h=hours, source=source, regime=regime, counts=counts,
                events=events, coorbiting=ev.attrs.get("coorbiting", [])[:100] if len(ev) else [],
                plans=plans, alerts=alerts, log=log,
