@@ -32,8 +32,9 @@ def upper_to_full(c11, c12, c13, c22, c23, c33):
                      np.stack([c13, c23, c33], -1)], -2)
 
 
-def project(r1, v1, c1, r2, v2, c2):
-    """Miss vector (2,) and 2x2 covariance on the encounter plane, metres."""
+def project(r1, v1, c1, r2, v2, c2, B1=None, B2=None):
+    """Miss vector (2,) and 2x2 covariance on the encounter plane, metres. B1/B2: optional RTN frames
+    (rows R,T,N) for the covariances; by default they are built from each object's own state."""
     dr, dv = (r2 - r1) * 1e3, (v2 - v1) * 1e3
     z = _unit(dv)
     x = dr - np.sum(dr * z, -1, keepdims=True) * z
@@ -44,7 +45,8 @@ def project(r1, v1, c1, r2, v2, c2):
     x = _unit(x)
     y = np.cross(z, x)
     E = np.stack([x, y], axis=1)                        # (n, 2, 3)
-    B1, B2 = rtn_rows(r1, v1), rtn_rows(r2, v2)
+    B1 = rtn_rows(r1, v1) if B1 is None else B1
+    B2 = rtn_rows(r2, v2) if B2 is None else B2
     C = (np.einsum("nji,njk,nkl->nil", B1, c1, B1) + np.einsum("nji,njk,nkl->nil", B2, c2, B2)) * 1e6
     S = np.einsum("nij,njk,nlk->nil", E, C, E)
     m = np.einsum("nij,nj->ni", E, dr)
@@ -85,7 +87,12 @@ def pc(m, S, hbr, chunk=2000):
     q = np.einsum("ni,ni->n", m, g)
     small = ok & (lam_min > 0) & (hbr < SMALL_DISK * np.sqrt(np.maximum(lam_min, 0))) & \
         (hbr * np.linalg.norm(g, axis=1) < 0.1)
-    out[small] = hbr[small] ** 2 / (2 * np.sqrt(det[small])) * np.exp(-0.5 * q[small])
+    # pi r^2 f(c) with the second-order term of the disk average of the Gaussian:
+    # mean over the disk of f = f(c) [1 + r^2/8 (|S^-1 m|^2 - tr S^-1)] + O(r^4)
+    trSi = Si[:, 0, 0] + Si[:, 1, 1]
+    g2 = np.einsum("ni,ni->n", g, g)
+    out[small] = hbr[small] ** 2 / (2 * np.sqrt(det[small])) * np.exp(-0.5 * q[small]) * \
+        (1 + hbr[small] ** 2 / 8 * (g2[small] - trSi[small]))
     idx = np.where(ok & ~small)[0]
     xr, wr = _GL_R
     xt, wt = _GL_T

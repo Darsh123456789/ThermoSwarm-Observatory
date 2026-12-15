@@ -265,3 +265,33 @@ def test_window_box_and_slow_pairs_match_bruteforce():
     extra = {g for g in got if not any(g[0] == t[0] and g[1] == t[1] and abs((g[2] - t[2]).total_seconds()) <= 2 for t in truth)}
     assert len(truth) >= 4 and not missing and not extra, (len(truth), missing, extra)
     assert ((ev.i == 20001) & (ev.j == 20002)).any()          # slow pair reported
+
+
+def test_batch_assess_matches_per_event_storm_aware():
+    from observatory.screening import assess, hbr_m
+    from observatory.collision import Conjunction, storm_aware
+    from observatory.errmodel import ErrorModel
+    em = ErrorModel({f"{b}|quiet": dict(R=[0.05, 0.03, 0.0], T=[0.3, 0.5, 0.2], N=[0.05, 0.02, 0.0]) for b in range(7)})
+    rng = np.random.default_rng(7)
+    now = pd.Timestamp("2026-01-01")
+    rows = []
+    for k in range(60):
+        r = np.array([C.RE_KM + 500, 0, 0]) + rng.normal(0, 1, 3)
+        v1 = np.array([0, 7.6, 0.2]); v2 = np.array([0, 1.0, 7.5]) + rng.normal(0, 0.3, 3)
+        rows.append(dict(i=k, j=1000 + k, tca=now + pd.Timedelta(hours=rng.uniform(2, 70)), alt_km=500.0,
+                         epoch_i=now.to_julian_date() - rng.uniform(0, 1), epoch_j=now.to_julian_date() - rng.uniform(0, 2),
+                         rcs_i="SMALL", rcs_j="LARGE", r1=r.tolist(), v1=v1.tolist(),
+                         r2=(r + rng.normal(0, 0.3, 3)).tolist(), v2=v2.tolist()))
+    ev = pd.DataFrame(rows)
+    bt = {k: dict(bound72_km=20.0, shift72_km=2.0) for k in range(12)}
+    out = assess(ev, em, bt, now=now)
+    for e, o in zip(ev.itertuples(), out.itertuples()):
+        tj = e.tca.to_julian_date()
+        c = Conjunction(np.array(e.r1) * 1e3, np.array(e.v1) * 1e3, em.cov_rtn_m2(500, tj - e.epoch_i),
+                        np.array(e.r2) * 1e3, np.array(e.v2) * 1e3, em.cov_rtn_m2(500, tj - e.epoch_j),
+                        hbr_m(e.rcs_i, e.rcs_j), lead_h=max((e.tca - now).total_seconds() / 3600, 1), alt1=500, alt2=500)
+        ref = storm_aware(c, bt, n_scan=9)
+        for col in ("pc_nominal", "pc_storm"):
+            assert abs(getattr(o, col) - ref[col]) <= 1e-3 * ref[col] + 1e-300
+        if not o.pc_max_is_bound:      # 1%: the per-event engine's small-disk shortcut is looser at shifted points
+            assert abs(o.pc_max - ref["pc_max"]) <= 1e-2 * ref["pc_max"] + 1e-300

@@ -155,6 +155,25 @@ class ErrorModel:
             out.append(np.sqrt(a ** 2 + (bb * dt) ** 2 + (c * dt * dt) ** 2))
         return np.array(out)
 
+    def sigmas_vec(self, alt_km, dt_days, regime="quiet"):
+        """Vectorised sigmas: arrays of altitude (km) and propagation time (days) -> (n, 3) km."""
+        alt = np.asarray(alt_km, float)
+        dt = np.abs(np.asarray(dt_days, float))
+        out = np.empty((len(alt), 3))
+        bands = np.array([err_band(a) for a in alt])
+        for b in np.unique(bands):
+            k = bands == b
+            ref = self.sigmas(ERR_BANDS[b][0] + 1, 0.0, regime)          # resolves the coefficient key
+            key = f"{b}|{regime}" if f"{b}|{regime}" in self.coef else f"{b}|quiet"
+            if key not in self.coef:
+                out[k] = [self.sigmas(a, d, regime) for a, d in zip(alt[k], dt[k])]
+                continue
+            for c, comp in enumerate(("R", "T", "N")):
+                a, bb, cc = self.coef[key][comp]
+                out[k, c] = np.sqrt(a ** 2 + (bb * dt[k]) ** 2 + (cc * dt[k] ** 2) ** 2)
+            del ref
+        return out
+
     def cov_rtn_m2(self, alt_km, dt_days, regime="quiet"):
         s = self.sigmas(alt_km, dt_days, regime) * 1e3
         return np.diag(s ** 2)

@@ -65,7 +65,8 @@ def pc_2d(miss_xy, cov_xy, hbr):
     g = Si @ mu                                   # gradient of the log-density at the disk centre
     if lam_min > 0 and hbr < SMALL_DISK * np.sqrt(lam_min) and hbr * np.linalg.norm(g) < 0.1:
         q = mu @ g
-        return float(hbr ** 2 / (2 * np.sqrt(det)) * np.exp(-0.5 * q))
+        corr = 1 + hbr ** 2 / 8 * (g @ g - np.trace(Si))       # second-order disk-average term
+        return float(hbr ** 2 / (2 * np.sqrt(det)) * np.exp(-0.5 * q) * corr)
     xr, wr = _GL_R
     xt, wt = _GL_T
     rr = 0.5 * hbr * (xr + 1)

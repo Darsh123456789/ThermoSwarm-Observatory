@@ -310,39 +310,76 @@ def hbr_m(rcs_i, rcs_j):
     return HBR_BY_RCS.get(str(rcs_i).upper(), HBR_DEFAULT) + HBR_BY_RCS.get(str(rcs_j).upper(), HBR_DEFAULT)
 
 
-def assess(events, errmodel, band_terms, regime="quiet", now=None):
-    """Add nominal / storm-aware / worst-case Pc to screened events using the empirical
-    element-set covariance at each object's propagation time and today's drag interval."""
-    from .collision import Conjunction, storm_aware, classify, is_diluted
+def assess(events, errmodel, band_terms, regime="quiet", now=None, n_scan=9):
+    """Add nominal / storm-aware / worst-case Pc, Mahalanobis distance and the dilution flag to
+    screened events, using the empirical element-set covariance at each object's propagation time
+    and today's drag interval. Vectorised with observatory.pcbatch, whose Pc, Mahalanobis distance
+    and dilution flag reproduce the TraCSS/Aerospace CSieve answer key (store/ivv/pc_verification.json).
+    Same results as assessing each event with collision.Conjunction / storm_aware (tested)."""
+    from . import pcbatch as P
+    from .collision import classify, category, Z90
     if events is None or not len(events):
         return events
-    now = pd.Timestamp(now or pd.Timestamp.now("UTC")).tz_localize(None) if pd.Timestamp(now or pd.Timestamp.now("UTC")).tzinfo else pd.Timestamp(now)
-    rows = []
-    for e in events.itertuples():
-        tca_jd = pd.Timestamp(e.tca).to_julian_date()
-        dt1, dt2 = tca_jd - e.epoch_i, tca_jd - e.epoch_j
-        alt = e.alt_km
-        c1 = errmodel.cov_rtn_m2(alt, dt1, regime)
-        c2 = errmodel.cov_rtn_m2(alt, dt2, regime)
-        lead = max((pd.Timestamp(e.tca) - now).total_seconds() / 3600, 1.0)
-        conj = Conjunction(np.array(e.r1) * 1e3, np.array(e.v1) * 1e3, c1, np.array(e.r2) * 1e3,
-                           np.array(e.v2) * 1e3, c2, hbr_m(e.rcs_i, e.rcs_j), lead_h=lead,
-                           alt1=alt, alt2=alt, ids=(str(e.i), str(e.j)))
-        m, S = conj._projected()
-        cov_diluted = is_diluted(m, S)
-        upper = conj.hbr ** 2 / (2 * np.sqrt(max(np.linalg.det(S), 1e-30)))
-        if upper < C.PC_MEDIUM:
-            # exact upper bound on Pc for ANY miss position with this covariance (drag inflation only
-            # lowers it): no variant can leave the 'low' category, so the storm scan is skipped
-            p0 = conj.pc()
-            sa = dict(pc_nominal=p0, pc_storm=np.nan, pc_max=upper, cat_nominal="low", cat_storm="low",
-                      cat_max="low", storm_sensitive=False, drag_bound1_m=np.nan, drag_bound2_m=np.nan,
-                      pc_upper_bound=upper, pc_max_is_bound=True)
-        else:
-            sa = storm_aware(conj, band_terms, n_scan=9)
-            sa["pc_upper_bound"] = upper
-        sa.update(covariance_diluted=cov_diluted, hbr_m=conj.hbr, sigT1_km=float(np.sqrt(c1[1, 1]) / 1e3), sigT2_km=float(np.sqrt(c2[1, 1]) / 1e3),
-                  lead_h=lead)
-        rows.append(sa)
-    out = pd.concat([events.reset_index(drop=True), pd.DataFrame(rows)], axis=1)
+    now = pd.Timestamp(now) if now is not None else pd.Timestamp.now("UTC")
+    now = now.tz_localize(None) if now.tzinfo else now
+    ev = events.reset_index(drop=True)
+    n = len(ev)
+    r1, v1 = np.array(ev.r1.tolist(), float), np.array(ev.v1.tolist(), float)
+    r2, v2 = np.array(ev.r2.tolist(), float), np.array(ev.v2.tolist(), float)
+    tca = pd.to_datetime(ev.tca)
+    tca_jd = tca.map(pd.Timestamp.to_julian_date).to_numpy(float)
+    alt = ev.alt_km.to_numpy(float)
+    s1 = errmodel.sigmas_vec(alt, tca_jd - ev.epoch_i.to_numpy(float), regime)
+    s2 = errmodel.sigmas_vec(alt, tca_jd - ev.epoch_j.to_numpy(float), regime)
+    c1 = np.zeros((n, 3, 3)); c2 = np.zeros((n, 3, 3))
+    for k in range(3):
+        c1[:, k, k] = s1[:, k] ** 2
+        c2[:, k, k] = s2[:, k] ** 2                    # km^2
+    hbr = np.array([hbr_m(a, b) for a, b in zip(ev.rcs_i, ev.rcs_j)], float)
+    lead = np.maximum((tca - now).dt.total_seconds().to_numpy() / 3600, 1.0)
+    # drag-induced along-track terms (km) per event (both objects share the altitude at TCA)
+    bt = band_terms or {}
+    band = np.array([C.band_of(a) for a in alt])
+    b72 = np.array([bt.get(b, {}).get("bound72_km", np.nan) if b >= 0 else np.nan for b in band], float)
+    s72 = np.array([bt.get(b, {}).get("shift72_km", 0.0) if b >= 0 else 0.0 for b in band], float)
+    scale = (lead / C.HORIZON_H) ** 2
+    bound = np.where(np.isfinite(b72), b72 * scale, 0.0)
+    shift = np.where(np.isfinite(s72) & np.isfinite(b72), s72 * scale, 0.0)
+    sig = bound / Z90
+    B1, B2 = P.rtn_rows(r1, v1), P.rtn_rows(r2, v2)
+    T1, T2 = B1[:, 1], B2[:, 1]
+
+    def pc_with(extra_var1, extra_var2, sh1, sh2):
+        cc1, cc2 = c1.copy(), c2.copy()
+        cc1[:, 1, 1] += extra_var1
+        cc2[:, 1, 1] += extra_var2
+        # covariances stay in each object's own frame at TCA; a drag shift only moves the position
+        m, S = P.project(r1 + sh1[:, None] * T1, v1, cc1, r2 + sh2[:, None] * T2, v2, cc2, B1, B2)
+        return P.pc(m, S, hbr), m, S
+    z = np.zeros(n)
+    pc0, m0, S0 = pc_with(z, z, z, z)
+    det0 = S0[:, 0, 0] * S0[:, 1, 1] - S0[:, 0, 1] ** 2
+    upper = hbr ** 2 / (2 * np.sqrt(np.maximum(det0, 1e-30)))
+    pcs, _, _ = pc_with(sig ** 2, sig ** 2, shift, shift)
+    pmax = pcs.copy()
+    live = upper >= C.PC_MEDIUM            # elsewhere no variant can leave 'low' (exact bound)
+    if live.any():
+        for u in np.linspace(-1, 1, n_scan):
+            for w in (-1.0, 1.0):
+                p_, _, _ = pc_with(z, z, u * bound, w * u * bound)
+                pmax = np.where(live, np.fmax(pmax, p_), pmax)
+    pmax = np.where(live, pmax, np.fmin(upper, np.fmax(pcs, pc0)))
+    md = P.mahalanobis(r2 - r1, P.combined_inertial(r1, v1, c1, r2, v2, c2))
+    dil = P.dilution(m0, S0).astype(bool)
+    cat0 = [category(x) for x in pc0]
+    cats = [category(x) for x in pcs]
+    catm = [category(x) for x in pmax]
+    out = ev.copy()
+    out["pc_nominal"], out["pc_storm"], out["pc_max"] = pc0, pcs, pmax
+    out["pc_upper_bound"], out["pc_max_is_bound"] = upper, ~live
+    out["cat_nominal"], out["cat_storm"], out["cat_max"] = cat0, cats, catm
+    out["storm_sensitive"] = (out.cat_max != out.cat_nominal) | (out.cat_storm != out.cat_nominal)
+    out["drag_bound1_m"] = out["drag_bound2_m"] = bound * 1e3
+    out["mahalanobis"], out["covariance_diluted"] = md, dil
+    out["hbr_m"], out["sigT1_km"], out["sigT2_km"], out["lead_h"] = hbr, s1[:, 1], s2[:, 1], lead
     return classify(out)
