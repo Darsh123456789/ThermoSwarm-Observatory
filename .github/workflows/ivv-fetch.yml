@@ -1,0 +1,69 @@
+name: ivv-fetch
+
+# Phase D access check: stream the 22 GB IV&V ephemeris tarball (CC0) from Google Drive straight
+# through tar, without storing it, and commit an inventory of its contents.
+on:
+  workflow_dispatch:
+    inputs:
+      file_id:
+        description: "Google Drive file id of AerospaceIVVDataset_20251009a.tar.gz"
+        required: false
+        default: "1brVIdbjt3sOqrgP4x_fxHK-j1Ji6tvAM"
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get install -y pigz
+      - name: Probe the Drive download (headers only)
+        id: probe
+        run: |
+          ID="${{ github.event.inputs.file_id }}"
+          URL="https://drive.usercontent.google.com/download?id=${ID}&export=download&confirm=t"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          curl -sSL -r 0-1023 -D /tmp/headers.txt -o /tmp/first.bin "$URL" || true
+          cat /tmp/headers.txt
+          file /tmp/first.bin; head -c 300 /tmp/first.bin | xxd | head -5
+      - name: Stream and inventory
+        run: |
+          mkdir -p store/ivv
+          set -o pipefail
+          curl -sSL --retry 5 --retry-delay 20 -w '%{stderr}%{size_download}\n' "${{ steps.probe.outputs.url }}" 2>/tmp/compressed_bytes.txt \
+            | pigz -dc | python scripts/ivv_tar_inventory.py store/ivv/tarball_inventory.json 2>&1 | tee /tmp/inventory.log
+          echo "compressed bytes: $(cat /tmp/compressed_bytes.txt)"
+          python - <<'PY'
+          import json
+          p = "store/ivv/tarball_inventory.json"
+          d = json.load(open(p)); d["compressed_bytes_received"] = int(open("/tmp/compressed_bytes.txt").read().split()[-1])
+          d["download"] = "ok: streamed from drive.usercontent.google.com"
+          json.dump(d, open(p, "w"), indent=1)
+          PY
+      - name: Record failure
+        if: failure()
+        run: |
+          mkdir -p store/ivv
+          python - <<'PY'
+          import json, pathlib
+          h = pathlib.Path("/tmp/headers.txt").read_text(errors="replace") if pathlib.Path("/tmp/headers.txt").exists() else ""
+          f = pathlib.Path("/tmp/first.bin").read_bytes()[:400].decode("utf-8", "replace") if pathlib.Path("/tmp/first.bin").exists() else ""
+          log = pathlib.Path("/tmp/inventory.log").read_text(errors="replace")[-3000:] if pathlib.Path("/tmp/inventory.log").exists() else ""
+          json.dump(dict(download="failed", response_headers=h, first_bytes=f, log_tail=log),
+                    open("store/ivv/tarball_inventory.json", "w"), indent=1)
+          PY
+      - name: Commit inventory
+        if: always()
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/ivv/tarball_inventory.json
+          git diff --cached --quiet && exit 0
+          git commit -m "IV&V ephemeris tarball inventory"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
