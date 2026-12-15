@@ -1,113 +1,209 @@
 {
  "window": [
   "2025-01-01 12:00:00",
-  "2025-01-01 18:00:00"
+  "2025-01-08 12:00:00"
  ],
  "objects_listed": 26265,
  "objects_with_sets": 26264,
  "element_set_identification": {
-  "objects": 18329,
-  "median_err_m": 133.00803566344774,
-  "share_within_10m": 0.0038190845108843907,
-  "share_within_100m": 0.3854001854983905,
-  "share_within_1km": 0.9787768017895139,
-  "share_over_10km": 0.0
+  "objects": 23755,
+  "median_err_m": 1058.669309755119,
+  "share_within_10m": 0.00016838560303094086,
+  "share_within_100m": 0.052367922542622604,
+  "share_within_1km": 0.4781730162071143,
+  "share_over_10km": 8.419280151547043e-05,
+  "rtn_km_and_time_offset_quantiles": {
+   "dR": {
+    "0.05": -0.0604,
+    "0.25": -0.013,
+    "0.5": 0.0021,
+    "0.75": 0.0162,
+    "0.95": 0.0622
+   },
+   "dT": {
+    "0.05": -2.3811,
+    "0.25": -0.9586,
+    "0.5": -0.0925,
+    "0.75": 0.7387,
+    "0.95": 3.1465
+   },
+   "dN": {
+    "0.05": -0.5585,
+    "0.25": -0.125,
+    "0.5": 0.0002,
+    "0.75": 0.1251,
+    "0.95": 0.5598
+   },
+   "dt_equiv_ms": {
+    "0.05": -316.6752,
+    "0.25": -128.4454,
+    "0.5": -11.7948,
+    "0.75": 98.2314,
+    "0.95": 413.9595
+   },
+   "share_of_error_along_track": 0.9838697079429608
+  }
  },
  "blind": {
   "objects_screened": 26264,
-  "screen_seconds": 33,
-  "events": 31412,
+  "screen_seconds": 986,
+  "events": 1101218,
   "spherical": {
    "config": "spherical",
-   "key_events": 27228,
-   "our_events": 27241,
-   "matched": 0,
-   "recall": 0.0,
-   "precision": 0.0,
-   "abs_dTCA_s_quantiles": {},
-   "abs_dmiss_m_quantiles": {},
+   "key_events": 900308,
+   "our_events": 898884,
+   "matched": 859379,
+   "recall": 0.9545388911350338,
+   "precision": 0.9560510588685526,
+   "abs_dTCA_s_quantiles": {
+    "0.5": 0.144299,
+    "0.9": 0.411843,
+    "0.99": 0.570273,
+    "0.999": 2.954393
+   },
+   "abs_dmiss_m_quantiles": {
+    "0.5": 119.597,
+    "0.9": 965.35,
+    "0.99": 2936.677,
+    "0.999": 4732.361
+   },
    "missed_by_class": {
-    "other": 26889,
-    "within 50 m of the 10 km threshold": 339
+    "other": 36993,
+    "within 50 m of the 10 km threshold": 3918,
+    "within 2 min of window edge": 18
    },
    "extra_by_class": {
-    "other": 26785,
-    "within 50 m of the 10 km threshold": 324,
-    "within 2 min of window edge": 132
+    "other": 35536,
+    "within 50 m of the 10 km threshold": 3948,
+    "within 2 min of window edge": 21
    }
   },
   "sfsh": {
    "config": "sfsh",
-   "key_events": 5533,
-   "our_events": 5577,
-   "matched": 0,
-   "recall": 0.0,
-   "precision": 0.0,
-   "abs_dTCA_s_quantiles": {},
-   "abs_dmiss_m_quantiles": {},
+   "key_events": 278953,
+   "our_events": 277622,
+   "matched": 272991,
+   "recall": 0.9786272239409506,
+   "precision": 0.9833190453206158,
+   "abs_dTCA_s_quantiles": {
+    "0.5": 0.224564,
+    "0.9": 0.475676,
+    "0.99": 0.571421,
+    "0.999": 3.803238
+   },
+   "abs_dmiss_m_quantiles": {
+    "0.5": 179.186,
+    "0.9": 1306.409,
+    "0.99": 4031.227,
+    "0.999": 5936.921
+   },
+   "met_flags_agree": 0.9939814865691543,
    "missed_by_class": {
-    "other": 5533
+    "other": 5959,
+    "within 2 min of window edge": 3
    },
    "extra_by_class": {
-    "other": 5551,
-    "within 2 min of window edge": 26
+    "other": 4626,
+    "within 2 min of window edge": 5
    }
   }
  },
  "matched": {
   "objects_screened": 26264,
-  "screen_seconds": 33,
-  "events": 31451,
+  "screen_seconds": 1017,
+  "events": 1098519,
   "spherical": {
    "config": "spherical",
-   "key_events": 27228,
-   "our_events": 27283,
-   "matched": 0,
-   "recall": 0.0,
-   "precision": 0.0,
-   "abs_dTCA_s_quantiles": {},
-   "abs_dmiss_m_quantiles": {},
+   "key_events": 900308,
+   "our_events": 898771,
+   "matched": 841666,
+   "recall": 0.9348645130333175,
+   "precision": 0.9364632370203311,
+   "abs_dTCA_s_quantiles": {
+    "0.5": 0.119984,
+    "0.9": 0.399957,
+    "0.99": 0.682635,
+    "0.999": 5.315283
+   },
+   "abs_dmiss_m_quantiles": {
+    "0.5": 183.165,
+    "0.9": 1260.501,
+    "0.99": 3674.031,
+    "0.999": 6290.097
+   },
    "missed_by_class": {
-    "different element set (>100 m from key state)": 23395,
-    "other": 3796,
-    "within 50 m of the 10 km threshold": 37
+    "different element set (>100 m from key state)": 58642
    },
    "extra_by_class": {
-    "different element set (>100 m from key state)": 23447,
-    "other": 3771,
-    "within 50 m of the 10 km threshold": 44,
-    "within 2 min of window edge": 21
+    "different element set (>100 m from key state)": 57101,
+    "within 50 m of the 10 km threshold": 2,
+    "within 2 min of window edge": 1,
+    "other": 1
    },
    "same_set_subset": {
-    "key_events": 3833,
-    "recall": 0.0,
-    "our_events": 3836,
-    "precision": 0.0
+    "key_events": 205,
+    "recall": 1.0,
+    "our_events": 209,
+    "precision": 0.9808612440191388,
+    "abs_dTCA_s_quantiles": {
+     "0.5": 0.009546,
+     "0.9": 2.624131,
+     "0.99": 19.486178,
+     "0.999": 19.997743
+    },
+    "abs_dmiss_m_quantiles": {
+     "0.5": 5.402,
+     "0.9": 111.74,
+     "0.99": 478.177,
+     "0.999": 1898.752
+    }
    }
   },
   "sfsh": {
    "config": "sfsh",
-   "key_events": 5533,
-   "our_events": 5562,
-   "matched": 0,
-   "recall": 0.0,
-   "precision": 0.0,
-   "abs_dTCA_s_quantiles": {},
-   "abs_dmiss_m_quantiles": {},
+   "key_events": 278953,
+   "our_events": 273295,
+   "matched": 255832,
+   "recall": 0.9171150695636899,
+   "precision": 0.9361020143068846,
+   "abs_dTCA_s_quantiles": {
+    "0.5": 0.189157,
+    "0.9": 0.461282,
+    "0.99": 0.664033,
+    "0.999": 2.912194
+   },
+   "abs_dmiss_m_quantiles": {
+    "0.5": 273.165,
+    "0.9": 2535.507,
+    "0.99": 6909.355,
+    "0.999": 14503.537
+   },
+   "met_flags_agree": 0.9733536070546296,
    "missed_by_class": {
-    "different element set (>100 m from key state)": 4846,
-    "other": 687
+    "different element set (>100 m from key state)": 23121
    },
    "extra_by_class": {
-    "different element set (>100 m from key state)": 4872,
-    "other": 683,
-    "within 2 min of window edge": 7
+    "different element set (>100 m from key state)": 17455,
+    "other": 7,
+    "within 2 min of window edge": 1
    },
    "same_set_subset": {
-    "key_events": 687,
-    "recall": 0.0,
-    "our_events": 690,
-    "precision": 0.0
+    "key_events": 353,
+    "recall": 1.0,
+    "our_events": 361,
+    "precision": 0.9778393351800554,
+    "abs_dTCA_s_quantiles": {
+     "0.5": 0.006024,
+     "0.9": 5.40791,
+     "0.99": 19.879622,
+     "0.999": 20.705774
+    },
+    "abs_dmiss_m_quantiles": {
+     "0.5": 4.835,
+     "0.9": 110.529,
+     "0.99": 577.458,
+     "0.999": 2795.745
+    }
    }
   }
  }
