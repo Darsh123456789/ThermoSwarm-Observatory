@@ -130,7 +130,7 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
     # ---- publish
     keep = ["i", "j", "name_i", "name_j", "type_i", "type_j", "tca", "miss_km", "vrel_kms", "dR_km", "dT_km",
             "dN_km", "alt_km", "hbr_m", "sigT1_km", "sigT2_km", "pc_nominal", "pc_storm", "pc_max",
-            "cat_nominal", "cat_storm", "cat_max", "escalated", "diluted", "covariance_diluted", "lead_h"]
+            "cat_nominal", "cat_storm", "cat_max", "escalated", "diluted", "covariance_diluted", "lead_h", "mahalanobis"]
     events = []
     if len(ev):
         top = ev.sort_values(["pc_max", "miss_km"], ascending=[False, True]).head(500)
