@@ -1,0 +1,45 @@
+{
+ "storms": 41,
+ "storm_classes": {
+  "G1": 24,
+  "G2": 11,
+  "G3": 4,
+  "G4": 2
+ },
+ "objects": 5394,
+ "element_sets": 4952068,
+ "predictions": 6873007,
+ "predictions_crossing_storms": 2608015,
+ "coverage_storm_predictions": {
+  "R": 0.9122297992917986,
+  "R_standard": 0.8767902025103383,
+  "T": 0.9022701173114418,
+  "T_standard": 0.874188990477432,
+  "N": 0.9059027651298018,
+  "N_standard": 0.8976091011746482
+ },
+ "coverage_quiet_predictions": {
+  "R": 0.8999991090252925,
+  "R_standard": 0.8999991090252925,
+  "T": 0.8999991090252925,
+  "T_standard": 0.8999991090252925,
+  "N": 0.8999991090252925,
+  "N_standard": 0.8999991090252925
+ },
+ "risk_changes": {
+  "storms": 40,
+  "approaches": 522081,
+  "changed": 88,
+  "changed_up": 25,
+  "changed_down": 63,
+  "newly_diluted": 19187,
+  "note": "sample-vs-sample screening (stratified sample, not the full catalogue); rule fitted without the storm being counted"
+ },
+ "leave_one_storm_out": {
+  "storms": 41,
+  "T_standard_mean": 0.8726224717127856,
+  "T_corrected_mean": 0.8991441816142499,
+  "R_standard_mean": 0.8776995101998152,
+  "R_corrected_mean": 0.9111096413323533
+ }
+}
