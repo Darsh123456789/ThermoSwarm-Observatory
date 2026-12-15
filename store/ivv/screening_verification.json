@@ -1,0 +1,114 @@
+{
+ "window": [
+  "2025-01-01 12:00:00",
+  "2025-01-01 18:00:00"
+ ],
+ "objects_listed": 26265,
+ "objects_with_sets": 26264,
+ "element_set_identification": {
+  "objects": 18329,
+  "median_err_m": 133.00803566344774,
+  "share_within_10m": 0.0038190845108843907,
+  "share_within_100m": 0.3854001854983905,
+  "share_within_1km": 0.9787768017895139,
+  "share_over_10km": 0.0
+ },
+ "blind": {
+  "objects_screened": 26264,
+  "screen_seconds": 33,
+  "events": 31412,
+  "spherical": {
+   "config": "spherical",
+   "key_events": 27228,
+   "our_events": 27241,
+   "matched": 0,
+   "recall": 0.0,
+   "precision": 0.0,
+   "abs_dTCA_s_quantiles": {},
+   "abs_dmiss_m_quantiles": {},
+   "missed_by_class": {
+    "other": 26889,
+    "within 50 m of the 10 km threshold": 339
+   },
+   "extra_by_class": {
+    "other": 26785,
+    "within 50 m of the 10 km threshold": 324,
+    "within 2 min of window edge": 132
+   }
+  },
+  "sfsh": {
+   "config": "sfsh",
+   "key_events": 5533,
+   "our_events": 5577,
+   "matched": 0,
+   "recall": 0.0,
+   "precision": 0.0,
+   "abs_dTCA_s_quantiles": {},
+   "abs_dmiss_m_quantiles": {},
+   "missed_by_class": {
+    "other": 5533
+   },
+   "extra_by_class": {
+    "other": 5551,
+    "within 2 min of window edge": 26
+   }
+  }
+ },
+ "matched": {
+  "objects_screened": 26264,
+  "screen_seconds": 33,
+  "events": 31451,
+  "spherical": {
+   "config": "spherical",
+   "key_events": 27228,
+   "our_events": 27283,
+   "matched": 0,
+   "recall": 0.0,
+   "precision": 0.0,
+   "abs_dTCA_s_quantiles": {},
+   "abs_dmiss_m_quantiles": {},
+   "missed_by_class": {
+    "different element set (>100 m from key state)": 23395,
+    "other": 3796,
+    "within 50 m of the 10 km threshold": 37
+   },
+   "extra_by_class": {
+    "different element set (>100 m from key state)": 23447,
+    "other": 3771,
+    "within 50 m of the 10 km threshold": 44,
+    "within 2 min of window edge": 21
+   },
+   "same_set_subset": {
+    "key_events": 3833,
+    "recall": 0.0,
+    "our_events": 3836,
+    "precision": 0.0
+   }
+  },
+  "sfsh": {
+   "config": "sfsh",
+   "key_events": 5533,
+   "our_events": 5562,
+   "matched": 0,
+   "recall": 0.0,
+   "precision": 0.0,
+   "abs_dTCA_s_quantiles": {},
+   "abs_dmiss_m_quantiles": {},
+   "missed_by_class": {
+    "different element set (>100 m from key state)": 4846,
+    "other": 687
+   },
+   "extra_by_class": {
+    "different element set (>100 m from key state)": 4872,
+    "other": 683,
+    "within 2 min of window edge": 7
+   },
+   "same_set_subset": {
+    "key_events": 687,
+    "recall": 0.0,
+    "our_events": 690,
+    "precision": 0.0
+   }
+  }
+ }
+}
