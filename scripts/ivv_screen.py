@@ -95,12 +95,17 @@ def teme_to_gcrs(r_km, v_kms, times):
     return g.cartesian.xyz.to_value(u.km).T, g.velocity.d_xyz.to_value(u.km / u.s).T
 
 
+SET_DIAG = {}
+
+
 def key_states(keys):
     """Per object: its J2000 states at the answer key's conjunctions (up to 4 per object)."""
     parts = []
     for k in keys:
-        a = k[["obj1", "epoch", "x1", "y1", "z1"]].rename(columns={"obj1": "norad", "x1": "x", "y1": "y", "z1": "z"})
-        b = k[["obj2", "epoch", "x2", "y2", "z2"]].rename(columns={"obj2": "norad", "x2": "x", "y2": "y", "z2": "z"})
+        a = k[["obj1", "epoch", "x1", "y1", "z1", "vx1", "vy1", "vz1"]].rename(
+            columns={"obj1": "norad", "x1": "x", "y1": "y", "z1": "z", "vx1": "vx", "vy1": "vy", "vz1": "vz"})
+        b = k[["obj2", "epoch", "x2", "y2", "z2", "vx2", "vy2", "vz2"]].rename(
+            columns={"obj2": "norad", "x2": "x", "y2": "y", "z2": "z", "vx2": "vx", "vy2": "vy", "vz2": "vz"})
         parts += [a, b]
     st = pd.concat(parts)
     st = st[st.norad < 90000].drop_duplicates(["norad", "epoch"])
@@ -131,7 +136,7 @@ def match_sets(hist, ks):
                 if e:
                     continue
                 R.append(rr); V.append(vv); T.append(kr.epoch)
-                meta.append((norad, r.Index, kr.x, kr.y, kr.z))
+                meta.append((norad, r.Index, kr.x, kr.y, kr.z, kr.vx, kr.vy, kr.vz))
     R, V = np.array(R), np.array(V)
     log(f"matching: {len(R)} propagations, converting TEME->GCRS")
     out = []
@@ -139,24 +144,42 @@ def match_sets(hist, ks):
         g_, _ = teme_to_gcrs(R[a:a + 200000], V[a:a + 200000], T[a:a + 200000])
         out.append(g_)
     G = np.vstack(out)
-    m = pd.DataFrame(meta, columns=["norad", "set", "x", "y", "z"])
-    m["err_km"] = np.linalg.norm(G - m[["x", "y", "z"]].to_numpy(), axis=1)
+    m = pd.DataFrame(meta, columns=["norad", "set", "x", "y", "z", "vx", "vy", "vz"])
+    D = G - m[["x", "y", "z"]].to_numpy()
+    m["err_km"] = np.linalg.norm(D, axis=1)
+    # resolve the difference in the key object's radial / along-track / cross-track frame
+    rk, vk = m[["x", "y", "z"]].to_numpy(), m[["vx", "vy", "vz"]].to_numpy()
+    Rh = rk / np.linalg.norm(rk, axis=1, keepdims=True)
+    Nh = np.cross(rk, vk); Nh /= np.linalg.norm(Nh, axis=1, keepdims=True)
+    Th = np.cross(Nh, Rh)
+    m["dR"], m["dT"], m["dN"] = (D * Rh).sum(1), (D * Th).sum(1), (D * Nh).sum(1)
+    m["dt_equiv_ms"] = m.dT / np.linalg.norm(vk, axis=1) * 1e3   # along-track error expressed as a time offset
     per = m.groupby(["norad", "set"]).err_km.median().reset_index()
     best = per.loc[per.groupby("norad").err_km.idxmin()]
+    mb = m.merge(best[["norad", "set"]], on=["norad", "set"])
+    q = [0.05, 0.25, 0.5, 0.75, 0.95]
+    global SET_DIAG
+    SET_DIAG = {c: dict(zip(map(str, q), np.quantile(mb[c], q).round(4).tolist())) for c in ("dR", "dT", "dN", "dt_equiv_ms")}
+    SET_DIAG["share_of_error_along_track"] = float(np.median(mb.dT.abs() / mb.err_km.clip(lower=1e-9)))
     return best.set_index("norad")
 
 
 # ------------------------------------------------------------------ comparison
+def _unix(x):
+    """Seconds since 1970 for any datetime resolution. (The key parses to microseconds and our TCAs are
+    nanoseconds: int64 views of the two differ by 1000x, which made the first trial match nothing.)"""
+    return pd.to_datetime(x).astype("datetime64[ns]").astype("int64").to_numpy() / 1e9
+
 def compare(ours, key, cfg, set_err=None, tol_s=60.0):
     """Match our events to answer-key events (TLE objects only)."""
     k = key[(key.obj1 < 90000) & (key.obj2 < 90000)].copy()
-    k["t"] = k.epoch.astype("int64") / 1e9
+    k["t"] = _unix(k.epoch)
     o = ours.copy()
     if cfg == "spherical":
         o = o[o.in_sphere]
     else:
         o = o[o.met1 | o.met2]
-    o["t"] = o.tca.astype("int64") / 1e9
+    o["t"] = _unix(o.tca)
     k["kidx"] = np.arange(len(k))
     o["oidx"] = np.arange(len(o))
     j = k[["obj1", "obj2", "t", "kidx", "min_range", "met_criteria1", "met_criteria2"]].merge(
@@ -234,6 +257,7 @@ def main():
         objects=int(len(errs)), median_err_m=float(errs.median() * 1e3),
         share_within_10m=float((errs < 0.01).mean()), share_within_100m=float((errs < 0.1).mean()),
         share_within_1km=float((errs < 1).mean()), share_over_10km=float((errs > 10).mean()))
+    summary["element_set_identification"]["rtn_km_and_time_offset_quantiles"] = SET_DIAG
     log("element-set identification", summary["element_set_identification"])
     selections = {}
     if "blind" in a.select:
