@@ -1,0 +1,25 @@
+name: tracss-probe
+
+# Diagnostic: can GitHub's runners reach the public TraCSS TODD API, and what does it return?
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Probe TODD endpoints
+        run: |
+          for u in "https://api.tracss.gov/todd/omm/v1/stream?correlationId=most_recent" \
+                   "https://api.tracss.gov/todd/tracsscat/v1/stream" \
+                   "https://api.tracss.gov/todd/omm/v1/stream" ; do
+            echo "=== $u"
+            curl -sS -m 300 -o /tmp/body -D /tmp/head -w "HTTP %{http_code}  bytes %{size_download}  time %{time_total}s\n" "$u" || echo "curl failed: $?"
+            sed -n 1,15p /tmp/head
+            echo "--- first 600 bytes"; head -c 600 /tmp/body; echo
+            echo "--- lines: $(wc -l < /tmp/body)"
+          done
