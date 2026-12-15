@@ -113,6 +113,56 @@ def kp_series(start, end):
     return kp[(kp.index >= pd.Timestamp(start) - pd.Timedelta("10D")) & (kp.index <= pd.Timestamp(end))]
 
 
+def risk_changes(hist, st_list, d, std, hours=48.0, d_km=10.0, hbr_m=1.0, jobs=4, min_objects=100):
+    """For each storm: screen the sample from its onset with the element sets available then, and
+    compute every close approach's Pc twice - with the standard uncertainty and with the storm rule
+    fitted WITHOUT this storm (so the count is what the rule would have done for an unseen storm).
+    Counts category changes (high >= 1e-4, medium >= 1e-6) and dilution-flag changes."""
+    from observatory import pcbatch as P
+    from observatory.catalog import parse_omm
+    from observatory.screening import screen
+    rows = []
+    for srow in st_list.itertuples():
+        onset = pd.Timestamp(srow.start)
+        jd_on = onset.to_julian_date()
+        snap = hist[(hist.jd <= jd_on) & (hist.jd > jd_on - 3)].sort_values("jd").groupby("norad").tail(1)
+        if len(snap) < min_objects:
+            continue
+        cat = parse_omm([dict(NORAD_CAT_ID=r.norad, TLE_LINE1=r.l1, TLE_LINE2=r.l2) for r in snap.itertuples()], "spacetrack")
+        for c in ("name", "type", "rcs"):
+            cat[c] = ""
+        ev, n = screen(cat, onset, hours=hours, d_km=d_km, n_jobs=jobs)
+        if not len(ev):
+            continue
+        rule = StormRule.fit(d[d.storm != srow.storm], n_boot=0)
+        r1, v1 = np.array(ev.r1.tolist()), np.array(ev.v1.tolist())
+        r2, v2 = np.array(ev.r2.tolist()), np.array(ev.v2.tolist())
+        tj = pd.to_datetime(ev.tca).map(pd.Timestamp.to_julian_date).to_numpy(float)
+        alt = ev.alt_km.to_numpy(float)
+        dt1, dt2 = tj - ev.epoch_i.to_numpy(float), tj - ev.epoch_j.to_numpy(float)
+        s1, s2 = std.sigmas_vec(alt, dt1, "quiet"), std.sigmas_vec(alt, dt2, "quiet")
+        f1 = np.array([rule.factor(srow.kp_max, a, t) for a, t in zip(alt, dt1)])
+        f2 = np.array([rule.factor(srow.kp_max, a, t) for a, t in zip(alt, dt2)])
+        res = {}
+        for name, k1, k2 in (("standard", 1.0, 1.0), ("storm_rule", f1, f2)):
+            c1 = np.zeros((len(ev), 3, 3)); c2 = np.zeros((len(ev), 3, 3))
+            for k in range(3):
+                c1[:, k, k] = (s1[:, k] * (k1[:, k] if np.ndim(k1) else k1)) ** 2
+                c2[:, k, k] = (s2[:, k] * (k2[:, k] if np.ndim(k2) else k2)) ** 2
+            m, S = P.project(r1, v1, c1, r2, v2, c2)
+            res[name] = (P.pc(m, S, np.full(len(ev), hbr_m)), P.dilution(m, S).astype(bool))
+        cat_of = lambda p: np.digitize(np.nan_to_num(p), [1e-6, 1e-4])
+        a0, a1 = cat_of(res["standard"][0]), cat_of(res["storm_rule"][0])
+        rows.append(dict(storm=srow.storm, start=str(onset), kp_max=srow.kp_max, cls=srow.cls, objects=int(n),
+                         approaches=int(len(ev)), medium_or_high_standard=int((a0 >= 1).sum()),
+                         medium_or_high_storm_rule=int((a1 >= 1).sum()), changed=int((a0 != a1).sum()),
+                         changed_up=int((a1 > a0).sum()), changed_down=int((a1 < a0).sum()),
+                         diluted_standard=int(res["standard"][1].sum()), diluted_storm_rule=int(res["storm_rule"][1].sum()),
+                         newly_diluted=int((res["storm_rule"][1] & ~res["standard"][1]).sum())))
+        log("risk changes", rows[-1])
+    return pd.DataFrame(rows)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="2025-10-01")
@@ -160,6 +210,9 @@ def main():
                          inside_standard_T=float(np.mean(g.U_T <= 1.6448536))))
     pd.DataFrame(rows).to_csv(OUT / "per_storm_underestimation.csv", index=False)
 
+    rc = risk_changes(hist, st_list, d, std)
+    rc.to_csv(OUT / "risk_changes.csv", index=False)
+
     lo = leave_one_storm_out(d)
     lo.to_csv(OUT / "leave_one_storm_out.csv", index=False)
     sd = d[d.storm.notna()]
@@ -168,6 +221,13 @@ def main():
                    predictions_crossing_storms=int(len(sd)),
                    coverage_storm_predictions=coverage(sd, rule),
                    coverage_quiet_predictions=coverage(d[d.storm.isna()], rule),
+                   risk_changes=dict(storms=int(len(rc)), approaches=int(rc.approaches.sum()) if len(rc) else 0,
+                                     changed=int(rc.changed.sum()) if len(rc) else 0,
+                                     changed_up=int(rc.changed_up.sum()) if len(rc) else 0,
+                                     changed_down=int(rc.changed_down.sum()) if len(rc) else 0,
+                                     newly_diluted=int(rc.newly_diluted.sum()) if len(rc) else 0,
+                                     note="sample-vs-sample screening (stratified sample, not the full catalogue); "
+                                          "rule fitted without the storm being counted"),
                    leave_one_storm_out=dict(storms=int(len(lo)),
                                             T_standard_mean=float(lo.T_standard.mean()) if len(lo) else None,
                                             T_corrected_mean=float(lo["T"].mean()) if len(lo) else None,
