@@ -10,16 +10,23 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Probe TODD endpoints
+      - name: Probe TODD endpoints with different request headers
         run: |
-          for u in "https://api.tracss.gov/todd/omm/v1/stream?correlationId=most_recent" \
-                   "https://api.tracss.gov/todd/tracsscat/v1/stream" \
-                   "https://api.tracss.gov/todd/omm/v1/stream" ; do
-            echo "=== $u"
-            curl -sS -m 300 -o /tmp/body -D /tmp/head -w "HTTP %{http_code}  bytes %{size_download}  time %{time_total}s\n" "$u" || echo "curl failed: $?"
-            sed -n 1,15p /tmp/head
-            echo "--- first 600 bytes"; head -c 600 /tmp/body; echo
-            echo "--- lines: $(wc -l < /tmp/body)"
-          done
+          U="https://api.tracss.gov/todd/tracsscat/v1/stream"
+          O="https://api.tracss.gov/todd/omm/v1/stream?correlationId=most_recent"
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+          try() { echo "=== $1 | $2"; curl -sS -m 240 -o /tmp/b -D /tmp/h -w "HTTP %{http_code} bytes %{size_download} type %{content_type} t %{time_total}s\n" "${@:3}" "$1" || echo "curl failed $?"; head -c 300 /tmp/b; echo; }
+          try "$U" "accept json"           -H "Accept: application/json"
+          try "$U" "accept ndjson"         -H "Accept: application/x-ndjson"
+          try "$U" "accept stream"         -H "Accept: application/stream+json"
+          try "$U" "accept event-stream"   -H "Accept: text/event-stream"
+          try "$U" "accept */* + browser"  -H "Accept: */*" -A "$UA"
+          try "$U" "browser + origin"      -A "$UA" -H "Origin: https://tracss.gov" -H "Referer: https://tracss.gov/"
+          try "$U" "http1.1 no-buffer"     --http1.1 -N -A "$UA" -H "Accept: application/json"
+          try "$O" "omm accept json"       -H "Accept: application/json"
+          try "$O" "omm browser + origin"  -A "$UA" -H "Origin: https://tracss.gov" -H "Referer: https://tracss.gov/" -H "Accept: application/json"
+          try "https://api.tracss.gov/todd/tracsscat/v1/stream/" "trailing slash" -H "Accept: application/json"
+          try "https://api.tracss.gov/todd/" "base"
+          try "https://api.tracss.gov/" "root"
