@@ -35,7 +35,7 @@ def _ts(x):
 
 
 def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="quiet", cat=None,
-        source=None, hours=HOURS, hist=None):
+        source=None, hours=HOURS, hist=None, kp_storm=None):
     t_start = time.time()
     now = pd.Timestamp(now)
     log = {}
@@ -53,7 +53,15 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
     log.update(screened=n_screened, screen_seconds=round(time.time() - t0, 1), approaches_5km=len(ev),
                coorbiting=len(ev.attrs.get("coorbiting", [])))
     em = ErrorModel.load()
-    ev = assess(ev, em, band_terms or {}, regime=regime, now=now) if len(ev) else ev
+    rule = None
+    rpath = C.STORE / "storm" / "storm_rule.json"
+    if rpath.exists() and kp_storm is not None:
+        from .stormrule import StormRule, KP_STORM
+        if kp_storm >= KP_STORM - 1e-6:
+            rule = StormRule.from_json(rpath.read_text())
+    log.update(kp_storm=kp_storm, storm_rule_applied=rule is not None)
+    ev = assess(ev, em, band_terms or {}, regime=regime, now=now, storm_rule=rule,
+                kp_storm=kp_storm) if len(ev) else ev
 
     # ---- avoidance options for the riskiest encounters involving a payload
     plans = []

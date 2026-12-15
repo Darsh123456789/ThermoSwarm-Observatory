@@ -310,10 +310,11 @@ def hbr_m(rcs_i, rcs_j):
     return HBR_BY_RCS.get(str(rcs_i).upper(), HBR_DEFAULT) + HBR_BY_RCS.get(str(rcs_j).upper(), HBR_DEFAULT)
 
 
-def assess(events, errmodel, band_terms, regime="quiet", now=None, n_scan=9):
+def assess(events, errmodel, band_terms, regime="quiet", now=None, n_scan=9, storm_rule=None, kp_storm=None):
     """Add nominal / storm-aware / worst-case Pc, Mahalanobis distance and the dilution flag to
     screened events, using the empirical element-set covariance at each object's propagation time
-    and today's drag interval. Vectorised with observatory.pcbatch, whose Pc, Mahalanobis distance
+    and today's drag interval; during a storm (kp_storm >= 5-) each object's sigmas are multiplied by the
+    storm rule's factor for its altitude and propagation time (observatory/stormrule.py). Vectorised with observatory.pcbatch, whose Pc, Mahalanobis distance
     and dilution flag reproduce the TraCSS/Aerospace CSieve answer key (store/ivv/pc_verification.json).
     Same results as assessing each event with collision.Conjunction / storm_aware (tested)."""
     from . import pcbatch as P
@@ -331,6 +332,13 @@ def assess(events, errmodel, band_terms, regime="quiet", now=None, n_scan=9):
     alt = ev.alt_km.to_numpy(float)
     s1 = errmodel.sigmas_vec(alt, tca_jd - ev.epoch_i.to_numpy(float), regime)
     s2 = errmodel.sigmas_vec(alt, tca_jd - ev.epoch_j.to_numpy(float), regime)
+    storm_k = np.ones((n, 2))
+    if storm_rule is not None and kp_storm is not None:
+        dt1, dt2 = tca_jd - ev.epoch_i.to_numpy(float), tca_jd - ev.epoch_j.to_numpy(float)
+        f1 = np.array([storm_rule.factor(kp_storm, a, t) for a, t in zip(alt, dt1)])
+        f2 = np.array([storm_rule.factor(kp_storm, a, t) for a, t in zip(alt, dt2)])
+        s1, s2 = s1 * f1, s2 * f2
+        storm_k = np.c_[f1[:, 1], f2[:, 1]]
     c1 = np.zeros((n, 3, 3)); c2 = np.zeros((n, 3, 3))
     for k in range(3):
         c1[:, k, k] = s1[:, k] ** 2
@@ -382,4 +390,5 @@ def assess(events, errmodel, band_terms, regime="quiet", now=None, n_scan=9):
     out["drag_bound1_m"] = out["drag_bound2_m"] = bound * 1e3
     out["mahalanobis"], out["covariance_diluted"] = md, dil
     out["hbr_m"], out["sigT1_km"], out["sigT2_km"], out["lead_h"] = hbr, s1[:, 1], s2[:, 1], lead
+    out["storm_factor_T1"], out["storm_factor_T2"] = storm_k[:, 0], storm_k[:, 1]
     return classify(out)

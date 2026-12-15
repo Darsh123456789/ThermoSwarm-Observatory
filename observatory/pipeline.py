@@ -202,7 +202,13 @@ def run(now=None):
             from .sentinel import run as sentinel_run
             f = drv.features(now)
             reg_now = str(regime([f.get("kp_max24", 0)], [f.get("h_since_storm", 240)])[0])
-            snt = sentinel_run(now, drv, bt, ivc, bmap, regime=reg_now)
+            # storm level for the storm rule: the stronger of Kp observed in the last 24 h and NOAA's
+            # 3-day forecast (anticipatory: the rule is applied before a forecast storm arrives)
+            kp_obs = float(f.get("kp_max24", np.nan))
+            kp_fc72 = float(kp_fc[(kp_fc.index > now) & (kp_fc.index <= now + pd.Timedelta("72h"))].max()) \
+                if kp_fc is not None and len(kp_fc) else np.nan
+            kp_storm = float(np.nanmax([kp_obs, kp_fc72])) if np.isfinite([kp_obs, kp_fc72]).any() else None
+            snt = sentinel_run(now, drv, bt, ivc, bmap, regime=reg_now, kp_storm=kp_storm)
             sentinel_summary = dict(counts=snt["counts"], alerts=snt["log"].get("alerts"), log=snt["log"])
         except Exception as ex:                       # never let Sentinel break the core forecasts
             sentinel_summary = dict(error=f"{type(ex).__name__}: {ex}"[:500])

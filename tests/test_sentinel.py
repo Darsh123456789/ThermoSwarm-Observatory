@@ -327,3 +327,20 @@ def test_storm_rule_recovers_known_inflation_and_generalises():
     assert rule.factor(3.0, 500, 1.5)[1] == 1.0
     lo = leave_one_storm_out(tag, n_boot=5)
     assert lo["T"].mean() > 0.85 and lo["T_standard"].mean() < 0.8
+
+
+def test_assess_applies_storm_rule_only_in_storms():
+    from observatory.screening import assess
+    from observatory.errmodel import ErrorModel
+    from observatory.stormrule import StormRule
+    em = ErrorModel({f"{b}|quiet": dict(R=[0.05, 0.03, 0.0], T=[0.3, 0.5, 0.2], N=[0.05, 0.02, 0.0]) for b in range(7)})
+    rule = StormRule(model={f"2|{l}|{c}": [np.log(2.0), 0.0] for l in range(5) for c in "RTN"})
+    now = pd.Timestamp("2026-01-01")
+    r = [C.RE_KM + 500, 0, 0]
+    ev = pd.DataFrame([dict(i=1, j=2, tca=now + pd.Timedelta("12h"), alt_km=500.0, epoch_i=now.to_julian_date(),
+                            epoch_j=now.to_julian_date(), rcs_i="", rcs_j="", r1=r, v1=[0, 7.6, 0],
+                            r2=[r[0], 0.2, 0.1], v2=[0, 0, 7.6])])
+    q = assess(ev, em, {}, now=now, storm_rule=rule, kp_storm=3.0).iloc[0]
+    s = assess(ev, em, {}, now=now, storm_rule=rule, kp_storm=6.0).iloc[0]
+    assert q.storm_factor_T1 == 1.0 and abs(s.storm_factor_T1 - 2.0) < 1e-9
+    assert abs(s.sigT1_km / q.sigT1_km - 2.0) < 1e-9
