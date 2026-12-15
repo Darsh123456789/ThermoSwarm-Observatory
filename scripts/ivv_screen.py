@@ -258,6 +258,11 @@ def main():
         share_within_10m=float((errs < 0.01).mean()), share_within_100m=float((errs < 0.1).mean()),
         share_within_1km=float((errs < 1).mean()), share_over_10km=float((errs > 10).mean()))
     summary["element_set_identification"]["rtn_km_and_time_offset_quantiles"] = SET_DIAG
+    # epoch of the identified element set per object (derived; no element data): lets Phase B relate the
+    # key's COVGEN covariances to propagation time since epoch
+    ep = hist.loc[best.set.values, ["norad", "epoch"]].reset_index(drop=True)
+    ep["match_err_km"] = best.err_km.to_numpy()
+    ep.to_csv(OUT / "matched_set_epochs.csv.gz", index=False)
     log("element-set identification", summary["element_set_identification"])
     selections = {}
     if "blind" in a.select:

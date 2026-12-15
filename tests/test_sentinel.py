@@ -295,3 +295,35 @@ def test_batch_assess_matches_per_event_storm_aware():
             assert abs(getattr(o, col) - ref[col]) <= 1e-3 * ref[col] + 1e-300
         if not o.pc_max_is_bound:      # 1%: the per-event engine's small-disk shortcut is looser at shifted points
             assert abs(o.pc_max - ref["pc_max"]) <= 1e-2 * ref["pc_max"] + 1e-300
+
+
+def test_storm_rule_recovers_known_inflation_and_generalises():
+    from observatory.stormrule import storms, underestimation, StormRule, leave_one_storm_out, coverage
+    rng = np.random.default_rng(3)
+    idx = pd.date_range("2025-10-01", "2026-10-01", freq="3h")
+    kp = pd.Series(rng.uniform(0.3, 3.3, len(idx)), index=idx)
+    peaks = {}
+    for k, day in enumerate(pd.date_range("2025-10-15", "2026-09-15", freq="12D")):
+        pk = [5.0, 5.67, 6.33, 7.0, 8.0][k % 5]
+        kp[day:day + pd.Timedelta("9h")] = pk
+        peaks[day] = pk
+    st = storms(kp)
+    assert len(st) == len(peaks) and st.kp_max.round(2).tolist() == [round(v, 2) for v in peaks.values()]
+    # synthetic prediction errors: standard sigma 1 km along-track; storms inflate by 1 + 0.6 (kp - 4.67)
+    rows = []
+    jd0s = rng.uniform(idx[0].to_julian_date(), idx[-1].to_julian_date() - 3, 60000)
+    for jd0 in jd0s:
+        dt = rng.uniform(0.2, 3)
+        rows.append((1, jd0, jd0 + dt, 500.0))
+    d = pd.DataFrame(rows, columns=["norad", "jd0", "jd1", "alt"])
+    d["dR"] = d["dN"] = 0.0
+    d["dT"] = 0.0
+    tag = underestimation(d.assign(dT=1.0), lambda a, t: np.ones((len(a), 3)), st)
+    infl = np.where(np.isfinite(tag.kp_max), 1 + 0.6 * (tag.kp_max - 4.67), 1.0)
+    tag["dT"] = rng.normal(0, 1, len(tag)) * infl
+    tag = underestimation(tag[["norad", "jd0", "jd1", "alt", "dR", "dT", "dN"]], lambda a, t: np.ones((len(a), 3)), st)
+    rule = StormRule.fit(tag, n_boot=20)
+    assert abs(rule.factor(7.0, 500, 1.5)[1] - (1 + 0.6 * 2.33)) < 0.35
+    assert rule.factor(3.0, 500, 1.5)[1] == 1.0
+    lo = leave_one_storm_out(tag, n_boot=5)
+    assert lo["T"].mean() > 0.85 and lo["T_standard"].mean() < 0.8

@@ -1,0 +1,60 @@
+name: storm-study
+
+# Phase B: every geomagnetic storm in a year of public element sets -> the storm rule
+# (storm strength x altitude x lead time -> factor on the standard uncertainty), tested by leaving
+# each storm out. Element sets stay on the runner; only derived results are committed (store/storm/).
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First day of the study period"
+        required: false
+        default: "2025-10-01"
+      end:
+        description: "Last day of the study period"
+        required: false
+        default: "2026-12-01"
+      objects:
+        description: "Number of LEO objects in the stratified sample"
+        required: false
+        default: "6000"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: storm-study
+  cancel-in-progress: false
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Storm study
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+          STORM_WORK: /tmp/storm
+        run: |
+          python scripts/storm_study.py --start "${{ github.event.inputs.start }}" \
+            --end "${{ github.event.inputs.end }}" --objects "${{ github.event.inputs.objects }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storm-study-results
+          path: store/storm/
+      - name: Commit derived results
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/storm
+          git diff --cached --quiet && exit 0
+          git commit -m "Storm study ${{ github.event.inputs.start }} to ${{ github.event.inputs.end }}"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done

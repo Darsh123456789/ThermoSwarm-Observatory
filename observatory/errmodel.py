@@ -95,9 +95,11 @@ def measure(els, storm_windows=None, every=3, max_pairs=400_000, seed=0):
 def _robust_sigma(x):
     """Spread scaled so that +-1.645 sigma holds 90% of the measured differences. Element-set
     errors are heavy-tailed, so a MAD-based sigma would cover only ~70%; the 90% point is what
-    the collision-probability and avoidance thresholds depend on."""
+    the collision-probability and avoidance thresholds depend on. Measured about zero, not about the
+    median: collision probability assumes a zero-mean error, so any systematic offset (e.g. drag
+    making objects run ahead of their predictions) must be inside the uncertainty, not left out."""
     x = np.asarray(x, float)
-    return np.quantile(np.abs(x - np.median(x)), 0.90) / Z90
+    return np.quantile(np.abs(x), 0.90) / Z90
 
 
 class ErrorModel:
@@ -129,9 +131,18 @@ class ErrorModel:
                 fits[comp] = np.sqrt(sol).tolist()
             if len(fits) == 3:
                 key = f"{b}|{reg}"
-                coef[key] = fits
                 em = cls({key: fits})
-                sig = np.array([em.sigmas(ERR_BANDS[b][0] + 1, dt, reg) for dt in g.dt])
+                sig = em.sigmas_vec(np.full(len(g), ERR_BANDS[b][0] + 1.0), g.dt.to_numpy(), reg)
+                # final calibration: scale each curve so its 90% bound holds exactly 90% of this group's
+                # measured errors at all lead times together (the curve fit sets the shape over lead
+                # time; this sets the level)
+                for c, comp in enumerate(("R", "T", "N")):
+                    u = np.abs(g["d" + comp].to_numpy()) / np.maximum(sig[:, c], 1e-12)
+                    f = float(np.quantile(u, 0.90) / Z90)
+                    if np.isfinite(f) and f > 0:
+                        fits[comp] = [v * f for v in fits[comp]]
+                        sig[:, c] *= f
+                coef[key] = fits
                 inside = (np.abs(g[["dR", "dT", "dN"]].to_numpy()) <= Z90 * sig).mean(axis=0)
                 checks[key] = dict(n=int(len(g)), objects=int(g.norad.nunique()),
                                    inside90_R=float(inside[0]), inside90_T=float(inside[1]),
