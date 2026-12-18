@@ -305,6 +305,32 @@ def sentinel_html():
                  f"<div class='kpi'><div class='muted'>Approaches &lt; 5 km / 1 km (72 h)</div><b>{c['approaches_5km']:,} / {c['approaches_1km']:,}</b><div class='muted'>regime: {f['regime']}</div></div>"
                  f"<div class='kpi'><div class='muted'>High / medium risk (worst case in drag interval)</div><b>{c['high']} / {c['medium']}</b><div class='muted'>{c['riskier']} riskier, {c['diluted']} diluted by storm drag</div></div>"
                  f"<div class='kpi'><div class='muted'>Alerts</div><b>{sum(al.values())}</b><div class='muted'>{al.get('manoeuvres', 0)} manoeuvres &middot; {al.get('fragmentations', 0)} break-ups &middot; {al.get('reentries', 0)} re-entries</div></div></div>")
+        sw = f.get("storm_watch") or {}
+        if sw:
+            sc = sw.get("scenario", {})
+            lvl = sw.get("level", "NONE")
+            head_txt = (f"<b>Storm Watch: {lvl}</b> &middot; NOAA forecast peak Kp {sw.get('kp_forecast_72h') or 0:.1f} in the next 72 h"
+                        if lvl != "NONE" else
+                        f"<b>Storm Watch: no storm forecast.</b> What if a {sc.get('cls')} storm (Kp {sc.get('kp', 0):.0f}) arrived?")
+            et = sw.get("error_table", [])
+            bands = list(dict.fromkeys(r["band"] for r in et))
+            trs = "".join(
+                f"<tr><td>{b}</td>" + "".join(
+                    f"<td>{r['sigma_T_quiet_km']:.2f} &rarr; {r['sigma_T_storm_km']:.2f} km</td>"
+                    for r in et if r["band"] == b) + "</tr>" for b in bands)
+            c = sw.get("counts", {})
+            sens = "".join(f"<tr><td>{x.get('name_i') or x['i']} &times; {x.get('name_j') or x['j']}</td><td>{x['tca']}</td>"
+                           f"<td>{_sci(x['pc_quiet'])} &rarr; {_sci(x['pc_storm'])}</td><td>{x['change']}</td>"
+                           f"<td>{', '.join('#' + str(m) for m in x['prepare_burn']) or '&ndash;'}</td></tr>"
+                           for x in sw.get("sensitive", [])[:10])
+            body += (f"<div class='card' style='margin-top:12px'><p>{head_txt}</p>"
+                     f"<p class='muted'>{c.get('assessed', 0):,} close approaches re-assessed with the storm's extra error: "
+                     f"{c.get('riskier', 0)} would become riskier, {c.get('less_certain', 0)} less certain, "
+                     f"{c.get('pc_changes_3x', 0)} change Pc more than threefold.</p>"
+                     "<h3>Expected 1-sigma along-track error of public element sets (quiet &rarr; storm)</h3>"
+                     "<table><tr><th>Altitude</th><th>1 day</th><th>2 days</th><th>3 days</th></tr>" + trs + "</table>"
+                     + ("<h3>Approaches most affected</h3><table><tr><th>Objects</th><th>TCA (UTC)</th><th>Pc quiet &rarr; storm</th>"
+                        "<th>Change</th><th>Prepare burn</th></tr>" + sens + "</table>" if sens else "") + "</div>")
         plans = {(p["i"], p["j"], p["tca"]): p for p in f.get("plans", [])}
         rows = []
         for e in f.get("events", [])[:10]:

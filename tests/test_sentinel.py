@@ -363,3 +363,20 @@ def test_cdm_roundtrip_preserves_pc():
         assert "REF_FRAME = GCRF" in text and "COLLISION_PROBABILITY =" in text
         pc_back = c.pc()
         assert abs(pc_back - e["pc_nominal"]) <= 1e-3 * e["pc_nominal"] + 1e-30
+
+
+def test_storm_watch_flags_sensitive_encounters():
+    from observatory.errmodel import ErrorModel
+    from observatory.screening import assess, screen
+    from observatory.stormrule import StormRule
+    from observatory.stormwatch import build, level
+    from observatory import config as C
+    assert level(None) == "NONE" and level(5.0) == "WATCH" and level(7.0) == "WARNING"
+    epoch = pd.Timestamp("2026-01-01")
+    ev, _ = screen(random_catalog(150, epoch, seed=2), epoch, hours=3, d_km=20)
+    rule = StormRule.from_json((C.ROOT / "store" / "storm" / "storm_rule.json").read_text())
+    em = ErrorModel.load()
+    sw = build(assess(ev, em, {}, now=epoch), em, rule, None, {}, epoch, assess, near_km=20.0)
+    assert sw["level"] == "NONE" and sw["scenario"]["what_if"] and sw["scenario"]["cls"] == "G2"
+    assert sw["error_table"] and all(r["sigma_T_storm_km"] >= r["sigma_T_quiet_km"] for r in sw["error_table"])
+    assert sw["counts"]["assessed"] > 0

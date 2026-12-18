@@ -289,7 +289,9 @@ function renderPanels() {
   const ev = $("ev"), al = $("al");
   if (!feed) { ev.innerHTML = "<p class='note'>No Sentinel run published yet.</p>"; al.innerHTML = ev.innerHTML; return; }
   const c = feed.counts;
-  ev.innerHTML = `<p class="note">${c.approaches_5km.toLocaleString()} approaches within 5 km in the next ${feed.horizon_h} h; ${c.high} reach <b>high</b> and ${c.medium} <b>medium</b> risk at worst within today's drag interval; ${c.riskier} become riskier and ${c.diluted} are diluted by storm drag. Regime: <b>${feed.regime}</b>.</p>`;
+  const sw = feed.storm_watch;
+  const swHtml = sw ? `<div class="item" style="cursor:default;border-color:${sw.level === "WARNING" ? "var(--high)" : sw.level === "WATCH" ? "var(--med)" : "var(--line)"}"><div class="row"><b>Storm Watch: ${sw.level === "NONE" ? "no storm forecast" : sw.level}</b><span class="k">${sw.scenario.what_if ? "what if " + sw.scenario.cls : "Kp " + (sw.kp_forecast_72h || 0).toFixed(1)}</span></div><div class="k">${(sw.counts.riskier || 0)} approaches would become riskier, ${(sw.counts.pc_changes_3x || 0)} change Pc more than threefold${sw.scenario.what_if ? " if such a storm arrived" : ""}.</div></div>` : "";
+  ev.innerHTML = swHtml + `<p class="note">${c.approaches_5km.toLocaleString()} approaches within 5 km in the next ${feed.horizon_h} h; ${c.high} reach <b>high</b> and ${c.medium} <b>medium</b> risk at worst within today's drag interval; ${c.riskier} become riskier and ${c.diluted} are diluted by storm drag. Regime: <b>${feed.regime}</b>.</p>`;
   const plans = new Map((feed.plans || []).map(p => [`${p.i}-${p.j}-${p.tca}`, p]));
   (feed.events || []).slice(0, 150).forEach((e, n) => {
     const d = document.createElement("div"); d.className = "item";

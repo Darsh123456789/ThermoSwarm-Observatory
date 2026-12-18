@@ -69,8 +69,20 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
         if kp_storm >= KP_STORM - 1e-6:
             rule = StormRule.from_json(rpath.read_text())
     log.update(kp_storm=kp_storm, storm_rule_applied=rule is not None)
+    ev_raw = ev
     ev = assess(ev, em, band_terms or {}, regime=regime, now=now, storm_rule=rule,
                 kp_storm=kp_storm) if len(ev) else ev
+
+    # ---- Storm Watch: advisory before a storm (or a G2 what-if when none is forecast)
+    storm_watch = None
+    try:
+        from .stormrule import StormRule
+        from .stormwatch import build as storm_watch_build
+        srule = StormRule.from_json(rpath.read_text()) if rpath.exists() else None
+        storm_watch = storm_watch_build(ev, em, srule, kp_storm, band_terms, now, assess)
+        log["storm_watch"] = dict(level=storm_watch["level"], scenario=storm_watch["scenario"], **storm_watch["counts"])
+    except Exception as ex:
+        log["storm_watch_error"] = f"{type(ex).__name__}: {ex}"[:300]
 
     # ---- avoidance options for the riskiest encounters involving a payload
     plans = []
@@ -221,6 +233,7 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
                   diluted=int(ev.diluted.sum()) if len(ev) else 0,
                   covariance_diluted=int(ev.covariance_diluted.sum()) if len(ev) and "covariance_diluted" in ev else 0)
     out = dict(generated=str(now)[:19], horizon_h=hours, source=source, regime=regime, counts=counts,
+               storm_watch=storm_watch,
                events=events, coorbiting=ev.attrs.get("coorbiting", [])[:100] if len(ev) else [],
                plans=plans, alerts=alerts, log=log,
                notes=["Pc uses an empirical element-set error model calibrated on a year of public element sets "
