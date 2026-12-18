@@ -1,0 +1,203 @@
+{
+ "storm": {
+  "kp_max": 7.67,
+  "cls": "G4",
+  "source": "lower edge of G4 (NOAA reported a G4 storm on 1 January 2025)"
+ },
+ "rule": {
+  "storms": 41,
+  "note": "fitted on storms of Oct 2025 - Dec 2026; this week is out of sample"
+ },
+ "spherical": {
+  "key": "10-km spherical, HBR 0.5 m per object",
+  "conjunctions": 913272,
+  "official_pc_reproduced_within_1pct": 1.0,
+  "high_official": 0,
+  "high_storm": 0,
+  "medium_official": 84,
+  "medium_storm": 35,
+  "riskier": 0,
+  "less_certain": 49,
+  "newly_diluted": 113182,
+  "diluted_official": 698718,
+  "diluted_storm": 811900,
+  "median_storm_factor_T": 1.824,
+  "by_altitude": [
+   {
+    "band": "150-450 km",
+    "conjunctions": 47865,
+    "riskier": 0,
+    "less_certain": 1,
+    "newly_diluted": 1838
+   },
+   {
+    "band": "450-550 km",
+    "conjunctions": 285500,
+    "riskier": 0,
+    "less_certain": 0,
+    "newly_diluted": 17370
+   },
+   {
+    "band": "550-700 km",
+    "conjunctions": 274063,
+    "riskier": 0,
+    "less_certain": 5,
+    "newly_diluted": 29872
+   },
+   {
+    "band": "700-1000 km",
+    "conjunctions": 264099,
+    "riskier": 0,
+    "less_certain": 43,
+    "newly_diluted": 62550
+   },
+   {
+    "band": "1000-2000 km",
+    "conjunctions": 41120,
+    "riskier": 0,
+    "less_certain": 0,
+    "newly_diluted": 1552
+   }
+  ],
+  "by_day": [
+   {
+    "day": 1,
+    "conjunctions": 120606,
+    "riskier": 0,
+    "less_certain": 28
+   },
+   {
+    "day": 2,
+    "conjunctions": 122441,
+    "riskier": 0,
+    "less_certain": 6
+   },
+   {
+    "day": 3,
+    "conjunctions": 126010,
+    "riskier": 0,
+    "less_certain": 7
+   },
+   {
+    "day": 4,
+    "conjunctions": 134913,
+    "riskier": 0,
+    "less_certain": 4
+   },
+   {
+    "day": 5,
+    "conjunctions": 128508,
+    "riskier": 0,
+    "less_certain": 3
+   },
+   {
+    "day": 6,
+    "conjunctions": 141121,
+    "riskier": 0,
+    "less_certain": 1
+   },
+   {
+    "day": 7,
+    "conjunctions": 139673,
+    "riskier": 0,
+    "less_certain": 0
+   }
+  ]
+ },
+ "sfsh": {
+  "key": "Spaceflight Safety Handbook volumes, per-object HBR",
+  "conjunctions": 283557,
+  "official_pc_reproduced_within_1pct": 0.999979,
+  "high_official": 305,
+  "high_storm": 44,
+  "medium_official": 164181,
+  "medium_storm": 113073,
+  "riskier": 10349,
+  "less_certain": 61979,
+  "newly_diluted": 44670,
+  "diluted_official": 170006,
+  "diluted_storm": 214676,
+  "median_storm_factor_T": 1.629,
+  "by_altitude": [
+   {
+    "band": "150-450 km",
+    "conjunctions": 28950,
+    "riskier": 819,
+    "less_certain": 1742,
+    "newly_diluted": 1063
+   },
+   {
+    "band": "450-550 km",
+    "conjunctions": 154413,
+    "riskier": 6164,
+    "less_certain": 51738,
+    "newly_diluted": 20305
+   },
+   {
+    "band": "550-700 km",
+    "conjunctions": 61093,
+    "riskier": 2756,
+    "less_certain": 7641,
+    "newly_diluted": 12599
+   },
+   {
+    "band": "700-1000 km",
+    "conjunctions": 33471,
+    "riskier": 602,
+    "less_certain": 847,
+    "newly_diluted": 10541
+   },
+   {
+    "band": "1000-2000 km",
+    "conjunctions": 4397,
+    "riskier": 8,
+    "less_certain": 11,
+    "newly_diluted": 162
+   }
+  ],
+  "by_day": [
+   {
+    "day": 1,
+    "conjunctions": 23822,
+    "riskier": 2258,
+    "less_certain": 271
+   },
+   {
+    "day": 2,
+    "conjunctions": 31735,
+    "riskier": 3541,
+    "less_certain": 462
+   },
+   {
+    "day": 3,
+    "conjunctions": 38961,
+    "riskier": 2337,
+    "less_certain": 2731
+   },
+   {
+    "day": 4,
+    "conjunctions": 44173,
+    "riskier": 1410,
+    "less_certain": 6471
+   },
+   {
+    "day": 5,
+    "conjunctions": 46900,
+    "riskier": 641,
+    "less_certain": 13575
+   },
+   {
+    "day": 6,
+    "conjunctions": 48450,
+    "riskier": 96,
+    "less_certain": 19522
+   },
+   {
+    "day": 7,
+    "conjunctions": 49516,
+    "riskier": 66,
+    "less_certain": 18947
+   }
+  ]
+ }
+}

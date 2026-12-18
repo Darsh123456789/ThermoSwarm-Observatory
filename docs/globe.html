@@ -70,7 +70,7 @@ td,th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left}
       <div class="card">
         <div id="clock" class="mono">—</div>
         <div class="ctrl" style="margin-top:6px">
-          <button data-s="0">❚❚</button><button data-s="1" class="on">1×</button><button data-s="60">60×</button><button data-s="600">600×</button><button id="now">Now</button>
+          <button data-s="0">❚❚</button><button data-s="1" class="on">1×</button><button data-s="60">60×</button><button data-s="600">600×</button><button data-s="3600" style="display:none">3600×</button><button id="now">Now</button><button id="replay" title="Replay the official TraCSS test week of 1-8 January 2025 (G4 storm)">Storm week 2025</button>
         </div>
       </div>
       <div class="card legend" id="legend">
@@ -301,7 +301,7 @@ function renderPanels() {
       <div class="row k mono"><span>TCA ${e.tca} UTC</span><span>${e.miss_km.toFixed(2)} km · ${e.vrel_kms.toFixed(1)} km/s</span></div>
       <div class="row k mono"><span>Pc ${sci(e.pc_nominal)} → storm ${sci(e.pc_storm)} · max ${sci(e.pc_max)}</span><span>${e.alt_km.toFixed(0)} km</span></div>
       ${e.escalated ? `<div class="k" style="color:var(--high)">Riskier inside the drag interval</div>` : ""}${e.diluted ? `<div class="k" style="color:var(--med)">Diluted: too uncertain to reassure</div>` : ""}
-      ${rec ? `<div class="k">Avoidance: ${rec.kind} ${Math.abs(rec.dv_mm_s).toFixed(1)} mm/s ${rec.dv_mm_s > 0 ? "prograde" : "retrograde"}, ${rec.burn_before_tca_h.toFixed(1)} h (${rec.orbits_before} orbits) before TCA → Pc ${sci(rec.pc_after)} (#${p.manoeuvring})</div>` : p && p.note ? `<div class="k">${p.note}</div>` : ""}`;
+      ${rec ? `<div class="k">Avoidance: ${rec.kind} ${Math.abs(rec.dv_mm_s).toFixed(1)} mm/s ${rec.dv_mm_s > 0 ? "prograde" : "retrograde"}, ${rec.burn_before_tca_h.toFixed(1)} h (${(+rec.orbits_before).toFixed(1)} orbits) before TCA → Pc ${sci(rec.pc_after)} (#${p.manoeuvring})</div>` : p && p.note ? `<div class="k">${p.note}</div>` : ""}`;
     d.onclick = () => {
       document.querySelectorAll("#ev .item").forEach(x => x.classList.remove("sel")); d.classList.add("sel");
       const t = Date.parse(e.tca + "Z"); simT = t - 8 * 60000; setSpeed(1);
@@ -341,6 +341,42 @@ document.querySelectorAll(".ctrl button[data-s]").forEach(b => b.onclick = () =>
 $("now").onclick = () => { simT = Date.now(); setSpeed(1); };
 document.querySelectorAll("#legend span").forEach(s => s.onclick = () => { const t = s.dataset.t; show[t] = !show[t]; s.classList.toggle("off", !show[t]); });
 
+// ---------- storm-week replay (TraCSS IV&V answer key, 1-8 January 2025, G4 storm on 1 January)
+let replay = null, replayPts = null, replayOn = false;
+async function startReplay() {
+  if (!replay) {
+    replay = await fetch("replay/jan2025.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!replay) { $("info").style.display = "block"; $("info").innerHTML = "<b>Replay data not available.</b>"; return; }
+    const n = replay.events.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new THREE.Color(), v = new THREE.Vector3();
+    replay.t = new Float64Array(n);
+    replay.events.forEach((e, k) => {
+      replay.t[k] = Date.parse(e[0] + "Z");
+      toV(e[3], e[4], e[5], v); pos.set([v.x, v.y, v.z], 3 * k);
+      c.set(e[10] > e[9] ? css("--high") : e[10] < e[9] ? css("--med") : css("--accent")); col.set([c.r, c.g, c.b], 3 * k);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    replayPts = new THREE.Points(g, new THREE.PointsMaterial({ size: 5, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
+    scene.add(replayPts);
+  }
+  replayOn = !replayOn;
+  $("replay").classList.toggle("on", replayOn);
+  if (points) points.visible = !replayOn;
+  if (!cat.length) $("msg").style.display = replayOn ? "none" : "block";
+  replayPts.visible = replayOn;
+  if (replayOn) {
+    simT = Date.parse("2025-01-01T12:00:00Z"); setSpeed(3600);
+    const sw = replay.storm, c = replay.counts;
+    $("info").style.display = "block";
+    $("info").innerHTML = `<b>${replay.title}</b><div class="k">${replay.source}. Storm: ${sw.cls} (Kp ${sw.kp_max.toFixed(2)}).</div>
+      <div class="k" style="margin-top:6px"><span style="color:var(--high)">●</span> riskier once the storm's measured extra error is applied (${c.riskier_total.toLocaleString()} in total)<br>
+      <span style="color:var(--med)">●</span> less certain / diluted (${c.less_certain_total.toLocaleString()})<br><span style="color:var(--accent)">●</span> unchanged, highest Pc</div>
+      <div class="k" style="margin-top:6px">Each dot appears at its time of closest approach and stays for 6 hours.</div>`;
+  } else { simT = Date.now(); setSpeed(1); $("info").style.display = "none"; }
+}
+$("replay").onclick = startReplay;
+function lowerBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; }
+
 // ---------- render loop
 const tmp = new THREE.Vector3();
 function gmst(ms) { return typeof satellite !== "undefined" ? satellite.gstime(new Date(ms)) : 0; }
@@ -358,6 +394,11 @@ function frame(now) {
     }
     posAttr.needsUpdate = true;
     selected.forEach((k, n) => { if (isFinite(base[3 * k])) { marks[n % 2].visible = true; marks[n % 2].position.set(arr[3 * k], arr[3 * k + 1], arr[3 * k + 2]); } });
+  }
+  if (replayOn && replayPts) {
+    const a = lowerBound(replay.t, simT - 6 * 3600e3), b = lowerBound(replay.t, simT);
+    replayPts.geometry.setDrawRange(a, Math.max(0, b - a));
+    if (simT > Date.parse("2025-01-08T12:00:00Z")) simT = Date.parse("2025-01-01T12:00:00Z");
   }
   controls.update(); renderer.render(scene, camera);
   requestAnimationFrame(frame);
