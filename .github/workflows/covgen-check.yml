@@ -6,6 +6,9 @@ name: covgen-check
 # committed (store/ivv/covgen_*).
 on:
   workflow_dispatch:
+  workflow_run:                     # runs after the IV&V screening job, never alongside it
+    workflows: ["ivv-screen"]
+    types: [completed]
 
 permissions:
   contents: write

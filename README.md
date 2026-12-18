@@ -27,11 +27,36 @@ Every day the Observatory:
    publishes a leaderboard.
 6. **Publishes** a web page and a JSON feed through GitHub Actions and GitHub Pages.
 
+On top of that density layer, **Sentinel** works on the whole public catalogue (~30,000 objects) every day:
+
+7. **Screens every object against every other** for the next 72 hours (k-d-tree sieve on an SGP4
+   time grid, sub-millisecond refinement of each closest approach), and computes each approach's
+   collision probability with an **empirical, calibrated covariance** for public element sets, the
+   **official per-object hard-body radii** where known, and the day's measured storm-drag interval
+   (worst case and dilution flagged).
+8. **Plans avoidance**: the smallest burn, and when, that brings each risky approach below 1 in a
+   million (Hill-equation burn effects, checked against numerical integration with J2).
+9. **Storm Watch**: when NOAA forecasts a storm, an advisory before it arrives (expected extra
+   position error by altitude and lead time, approaches that change most, satellites that should
+   prepare contingency burns), from a **storm rule** fitted on every storm in a year of data; a G2
+   "what if" when none is forecast.
+10. **Finds what nobody announced**: storm-aware manoeuvre detection, break-ups and their time,
+    sub-satellite releases traced to their parent, possible dockings, re-entries with calibrated
+    windows, drag-signature changes, and **unseen objects**: impacts by debris too small to track,
+    reconstructed from the struck object's orbit change, with the impactor's orbital plane and
+    clustering of several impacts into a hidden debris population.
+11. **Speaks the standard**: the riskiest approaches as CCSDS Conjunction Data Messages.
+12. **Is checked against the official TraCSS test set** (The Aerospace Corporation's CSieve answer
+    keys, CC0) – see below.
+
+A 3D map (`docs/globe.html`) shows the catalogue live, each close approach with its avoidance
+options, every alert, and a replay of the official test week of January 2025 under the G4 storm.
+
 > **Status.** Research prototype by a high-school student. It is not an operational
 > product, is not affiliated with or endorsed by NOAA, the Office of Space Commerce,
 > TraCSS, the U.S. Space Force or any other agency, and its Pc categories are illustrative
-> thresholds, not official ones. Until the TraCSS conjunction-assessment verification
-> dataset is obtained, collision results use **simulated conjunctions**.
+> thresholds (high >= 1e-4, medium >= 1e-6), not official ones. Element sets carry no covariance;
+> Pc values are estimates from a calibrated error model, not operational conjunction data messages.
 
 ## Why it matters
 
@@ -95,6 +120,28 @@ What this shows:
 
   These are simulated encounters, so they show the size of the effect, not real-world rates.
 
+## Verified against the official TraCSS test set
+
+The Office of Space Commerce and The Aerospace Corporation publish a conjunction-assessment
+verification set (CC0, March 2026): one week of ephemerides for the whole catalogue (1&ndash;8 January
+2025, opening with the G4 geomagnetic storm of 1 January) and the answer key produced by Aerospace's
+validated CSieve tool. Results are in `store/ivv/`; the scripts are `scripts/ivv_pc_check.py`,
+`scripts/ivv_screen.py` and `scripts/ivv_tar_inventory.py`.
+
+**Collision probability, Mahalanobis distance and dilution** (every answer-key conjunction, from the
+key's own states and covariances; HBR 0.5 m per object for the spherical key, per-object values summed
+for the Handbook key):
+
+| Answer key | Conjunctions | Same risk category | Pc within 0.1% | Mahalanobis within 1% | Same dilution flag |
+|---|---|---|---|---|---|
+| 10-km spherical | 913,330 | 100.0000% | 100.000% | 99.995% | 99.94% |
+| Spaceflight Safety Handbook | 283,595 | 100.0000% | 99.995% | 99.996% | 99.97% |
+The five Handbook-key events that differ by more than 1% all involve two reconstructed historical-CDM
+objects at Pc near the key's 1e-10 floor. Against an ultra-fine numerical reference, our Pc has a
+largest relative error of 5e-7 (closed form with its second-order term where the hard body is small
+compared with the uncertainty, Gauss-Legendre quadrature elsewhere).
+
+SCREEN_SECTION
 ## Repository layout
 
 | Path | Contents |

@@ -3,6 +3,9 @@ name: validate-anomalies
 # Re-validate manoeuvre detection, the unseen-object detection floor and re-entry windows on real
 # public element sets (Space-Track). Element sets stay on the runner; only derived results are committed.
 on:
+  workflow_run:                     # runs after the COVGEN check (one Space-Track job at a time)
+    workflows: ["covgen-check"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       start:
@@ -35,7 +38,7 @@ jobs:
           SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
           SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
           VAL_WORK: /tmp/val
-        run: python scripts/validate_anomalies_job.py "${{ github.event.inputs.start }}" "${{ github.event.inputs.end }}"
+        run: python scripts/validate_anomalies_job.py "${{ github.event.inputs.start || '2025-10-01' }}" "${{ github.event.inputs.end || '2026-12-01' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
