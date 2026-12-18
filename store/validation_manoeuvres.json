@@ -1,45 +1,45 @@
 {
  "data": {
-  "objects": 1281,
-  "element_sets": 763138,
-  "pairs": 492402,
+  "objects": 1497,
+  "element_sets": 1073523,
   "period": [
    "2025-10-01",
-   "2026-10-11"
-  ]
+   "2026-12-01"
+  ],
+  "note": "debris and rocket bodies (cannot manoeuvre), Space-Track"
  },
  "false_alarms": {
   "swarm-aware": {
-   "total": 681,
-   "storm": 162,
-   "quiet": 519,
-   "per_1000_checks_storm": 2.12,
-   "per_1000_checks_quiet": 1.27
+   "total": 141,
+   "storm": 69,
+   "quiet": 72,
+   "per_1000_checks_storm": 0.48,
+   "per_1000_checks_quiet": 0.16
   },
   "naive": {
-   "total": 920,
-   "storm": 430,
-   "quiet": 490,
-   "per_1000_checks_storm": 5.62,
-   "per_1000_checks_quiet": 1.2
+   "total": 249,
+   "storm": 193,
+   "quiet": 56,
+   "per_1000_checks_storm": 1.33,
+   "per_1000_checks_quiet": 0.12
   }
  },
  "recall": {
   "+0.2 km": {
-   "swarm-aware": 0.673,
-   "naive": 0.488
+   "swarm-aware": 0.829,
+   "naive": 0.784
   },
   "+0.5 km": {
-   "swarm-aware": 0.781,
-   "naive": 0.694
+   "swarm-aware": 0.842,
+   "naive": 0.825
   },
   "+1.0 km": {
-   "swarm-aware": 0.845,
-   "naive": 0.798
+   "swarm-aware": 0.866,
+   "naive": 0.866
   },
   "-0.5 km": {
-   "swarm-aware": 0.646,
-   "naive": 0.623
+   "swarm-aware": 0.798,
+   "naive": 0.812
   }
  }
 }

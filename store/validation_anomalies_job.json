@@ -1,0 +1,60 @@
+{
+ "period": [
+  "2025-10-01",
+  "2026-12-01"
+ ],
+ "source": "Space-Track gp_history (element sets never committed)",
+ "sample": {
+  "objects": 1497,
+  "element_sets": 1073523,
+  "types": "DEBRIS, ROCKET BODY"
+ },
+ "manoeuvre_false_alarms": {
+  "swarm-aware": {
+   "total": 141,
+   "storm": 69,
+   "quiet": 72,
+   "per_1000_checks_storm": 0.48,
+   "per_1000_checks_quiet": 0.16
+  },
+  "naive": {
+   "total": 249,
+   "storm": 193,
+   "quiet": 56,
+   "per_1000_checks_storm": 1.33,
+   "per_1000_checks_quiet": 0.12
+  }
+ },
+ "manoeuvre_recall_injected": {
+  "+0.2 km": {
+   "swarm-aware": 0.829,
+   "naive": 0.784
+  },
+  "+0.5 km": {
+   "swarm-aware": 0.842,
+   "naive": 0.825
+  },
+  "+1.0 km": {
+   "swarm-aware": 0.866,
+   "naive": 0.866
+  },
+  "-0.5 km": {
+   "swarm-aware": 0.798,
+   "naive": 0.812
+  }
+ },
+ "unseen_real_null": {
+  "pairs": 2500,
+  "median_ms": 0.0959,
+  "p90_ms": 0.2224,
+  "p99_ms": 0.8785,
+  "by_altitude": {
+   "400-500 km": 0.4045,
+   "500-600 km": 0.81,
+   "600-700 km": 0.5454,
+   "700-800 km": 0.797,
+   "800-900 km": 0.8926,
+   "900-1000 km": 2.4918
+  }
+ }
+}
