@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: covgen-check
+  group: spacetrack-jobs
   cancel-in-progress: false
 
 jobs:

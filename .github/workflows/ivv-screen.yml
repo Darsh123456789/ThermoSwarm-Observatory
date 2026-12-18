@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ivv-screen
+  group: spacetrack-jobs
   cancel-in-progress: false
 
 jobs:
