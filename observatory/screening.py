@@ -60,17 +60,28 @@ def _uvw(r, v):
 def _candidate_chunk(args):
     """Worker: scan time steps [s0, s1) and return candidate closest approaches (a, b, t_guess_s, slow)."""
     lines, t0_jd, s0, s1, dt_s, r_query, d_sph, vol, margins, min_vrel, chunk = args
-    from sgp4.api import Satrec, SatrecArray, WGS72
-    sa = SatrecArray([Satrec.twoline2rv(l1, l2, WGS72) for l1, l2 in lines])
+    if isinstance(lines, dict):                  # ephemeris grid (observatory.ephem)
+        from .ephem import GridSampler
+        gs = GridSampler(lines["root"], lines["sel"])
+
+        def states(idx):
+            r, v = gs.states(lines["t0_s"] + idx * dt_s)
+            return np.isfinite(r[..., 0]), r, v
+    else:
+        from sgp4.api import Satrec, SatrecArray, WGS72
+        sa = SatrecArray([Satrec.twoline2rv(l1, l2, WGS72) for l1, l2 in lines])
+
+        def states(idx):
+            jd = t0_jd + idx * dt_s / 86400.0
+            whole = np.floor(jd - 0.5) + 0.5
+            e, r, v = sa.sgp4(whole, jd - whole)
+            return (e == 0) & np.isfinite(r[..., 0]), r, v
     has_vol = np.isfinite(vol[:, 0]) if vol is not None else None
     m_r, m_t = margins
     out_a, out_b, out_t, slow = [], [], [], {}
     for c0 in range(s0, s1, chunk):
         idx = np.arange(c0, min(s1, c0 + chunk))
-        jd = t0_jd + idx * dt_s / 86400.0
-        whole = np.floor(jd - 0.5) + 0.5
-        e, r, v = sa.sgp4(whole, jd - whole)
-        ok = (e == 0) & np.isfinite(r[..., 0])
+        ok, r, v = states(idx)
         for m in range(len(idx)):
             good = np.where(ok[:, m])[0]
             if len(good) < 2:
@@ -124,8 +135,51 @@ def _candidate_chunk(args):
     return np.array([], int), np.array([], int), np.array([]), slow
 
 
+def refine_grid(gs, a, b, t_guess_s, window_s, t_ref):
+    """refine() for the ephemeris grid: same minimisation, Hermite-interpolated states."""
+    def dist(x):
+        r1, _ = gs.state_one(a, t_guess_s + x)
+        r2, _ = gs.state_one(b, t_guess_s + x)
+        d = r2 - r1
+        return float(np.sqrt(d @ d)) if np.isfinite(d).all() else 1e9
+    x0 = 0.0
+    for _ in range(8):
+        res = minimize_scalar(lambda x: dist(x0 + x), bounds=(-window_s, window_s), method="bounded",
+                              options=dict(xatol=1e-4))
+        if abs(float(res.x)) < window_s * 0.98:
+            break
+        x0 += float(res.x)
+    x = x0 + float(res.x)
+    res2 = minimize_scalar(dist, bounds=(x - 0.05, x + 0.05), method="bounded", options=dict(xatol=1e-6))
+    if res2.fun <= dist(x):
+        x = float(res2.x)
+    r1, v1 = gs.state_one(a, t_guess_s + x)
+    r2, v2 = gs.state_one(b, t_guess_s + x)
+    if not (np.isfinite(r1).all() and np.isfinite(r2).all()):
+        return None
+    dr, dv = r2 - r1, v2 - v1
+    rng = np.linalg.norm(dr)
+    rdot = float(dr @ dv / rng) if rng > 0 else 0.0
+    R = r1 / np.linalg.norm(r1); N = np.cross(r1, v1); N /= np.linalg.norm(N); T = np.cross(N, R)
+    tca = pd.Timestamp(t_ref) + pd.Timedelta(seconds=float(t_guess_s + x))
+    return dict(tca=tca, local_min=bool(abs(rdot) < 1e-3 * max(np.linalg.norm(dv), 1e-6) or abs(rdot) < 1e-4),
+                range_rate_kms=rdot, miss_km=float(rng), vrel_kms=float(np.linalg.norm(dv)),
+                dR_km=float(dr @ R), dT_km=float(dr @ T), dN_km=float(dr @ N), alt_km=float(np.linalg.norm(r1) - C.RE_KM),
+                r1=r1.tolist(), v1=v1.tolist(), r2=r2.tolist(), v2=v2.tolist())
+
+
 def _refine_chunk(args):
     lines, t0_jd, cand, dt_s = args
+    if isinstance(lines, dict):
+        from .ephem import GridSampler
+        gs = GridSampler(lines["root"], lines["sel"])
+        out = []
+        for a, b, ts in cand:
+            ev = refine_grid(gs, int(a), int(b), lines["t0_s"] + ts, dt_s, gs.t_ref)
+            if ev is not None:
+                ev["a"], ev["b"] = int(a), int(b)
+                out.append(ev)
+        return out
     from sgp4.api import Satrec, WGS72
     cache = {}
     sat = lambda k: cache.setdefault(k, Satrec.twoline2rv(*lines[k], WGS72))
@@ -139,7 +193,7 @@ def _refine_chunk(args):
 
 
 def screen(cat, start, hours=72.0, dt_s=DT_S, d_km=D_SCREEN_KM, chunk=120, progress=None, end=None,
-           volumes=None, max_alt_km=MAX_ALT_KM, min_vrel=MIN_VREL, n_jobs=1, keep_states=True):
+           volumes=None, max_alt_km=MAX_ALT_KM, min_vrel=MIN_VREL, n_jobs=1, keep_states=True, grid=None):
     """All-against-all screening between `start` and `end` (default start + hours).
 
     Reports every LOCAL MINIMUM of range whose time of closest approach (TCA) lies inside the window
@@ -151,11 +205,15 @@ def screen(cat, start, hours=72.0, dt_s=DT_S, d_km=D_SCREEN_KM, chunk=120, progr
     conjunctions instead of listing them separately."""
     from concurrent.futures import ProcessPoolExecutor
     c = cat.copy()
-    if max_alt_km is not None:
-        c = c[(c.perigee_km < max_alt_km) & (c.perigee_km > 100)]
-    c = c.reset_index(drop=True)
-    sa, sats, keep = _satrec_array(c)
-    c = c.iloc[keep].reset_index(drop=True)
+    if grid is None:
+        if max_alt_km is not None:
+            c = c[(c.perigee_km < max_alt_km) & (c.perigee_km > 100)]
+        c = c.reset_index(drop=True)
+        sa, sats, keep = _satrec_array(c)
+        c = c.iloc[keep].reset_index(drop=True)
+    else:
+        # grid: cat has one row per selected ephemeris (norad = object designator, k = grid row)
+        c = c.reset_index(drop=True)
     n = len(c)
     t0 = pd.Timestamp(start)
     t0 = t0.tz_convert(None) if t0.tzinfo else t0
@@ -171,7 +229,11 @@ def screen(cat, start, hours=72.0, dt_s=DT_S, d_km=D_SCREEN_KM, chunk=120, progr
         vmax_dim = float(np.nanmax(np.sqrt((vol ** 2).sum(1)))) if np.isfinite(vol).any() else 0.0
     r_query = max(d_km, vmax_dim) + V_MAX * dt_s / 2 + 1.0
     margins = (0.5, 2.0)
-    lines = list(zip(c.l1, c.l2))
+    if grid is None:
+        lines = list(zip(c.l1, c.l2))
+    else:
+        lines = dict(root=str(grid["root"]), sel=c.k.astype(int).tolist(),
+                     t0_s=(t0 - pd.Timestamp(grid["t_ref"])).total_seconds())
     bounds = np.linspace(0, steps, max(n_jobs, 1) * 4 + 1).astype(int)
     jobs = [(lines, t0_jd, int(bounds[k]), int(bounds[k + 1]), dt_s, r_query, d_km, vol, margins, min_vrel, chunk)
             for k in range(len(bounds) - 1) if bounds[k + 1] > bounds[k]]
@@ -211,6 +273,8 @@ def screen(cat, start, hours=72.0, dt_s=DT_S, d_km=D_SCREEN_KM, chunk=120, progr
         a, b = ev.pop("a"), ev.pop("b")
         if not ev["local_min"] or not (t0 <= ev["tca"] <= t1):
             continue
+        if grid is not None and int(c.norad[a]) == int(c.norad[b]):
+            continue                         # candidate ephemerides of the same object are never screened together
         r1, v1, r2, v2 = (np.array(ev[k]) for k in ("r1", "v1", "r2", "v2"))
         U2, V2, W2 = _uvw(r2[None], v2[None])
         d12 = r1 - r2
@@ -231,7 +295,9 @@ def screen(cat, start, hours=72.0, dt_s=DT_S, d_km=D_SCREEN_KM, chunk=120, progr
         ev.update(i=int(ra.norad), j=int(rb.norad), in_sphere=bool(sph), met1=met1, met2=met2,
                   name_i=ra.get("name", ""), name_j=rb.get("name", ""), type_i=ra.get("type", ""),
                   type_j=rb.get("type", ""), rcs_i=ra.get("rcs", ""), rcs_j=rb.get("rcs", ""),
-                  epoch_i=float(ra.jd), epoch_j=float(rb.jd))
+                  epoch_i=float(ra.get("jd", np.nan)), epoch_j=float(rb.get("jd", np.nan)))
+        if "file" in c:
+            ev.update(file_i=ra.file, file_j=rb.file)
         if not keep_states:
             for k in ("r1", "v1", "r2", "v2"):
                 ev.pop(k)

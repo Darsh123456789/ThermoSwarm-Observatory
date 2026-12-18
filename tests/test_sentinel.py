@@ -380,3 +380,37 @@ def test_storm_watch_flags_sensitive_encounters():
     assert sw["level"] == "NONE" and sw["scenario"]["what_if"] and sw["scenario"]["cls"] == "G2"
     assert sw["error_table"] and all(r["sigma_T_storm_km"] >= r["sigma_T_quiet_km"] for r in sw["error_table"])
     assert sw["counts"]["assessed"] > 0
+
+
+def test_ephemeris_grid_screening_matches_element_set_screening(tmp_path):
+    from observatory.ephem import GridStore, parse_ocm, write_ocm
+    from observatory.screening import _jd_split, _satrec_array, screen
+    epoch = pd.Timestamp("2026-01-01")
+    cat = random_catalog(120, epoch, seed=5)
+    H = 2.0
+    ref, sats, keep = _satrec_array(cat)
+    t = pd.date_range(epoch - pd.Timedelta("10min"), epoch + pd.Timedelta(hours=H) + pd.Timedelta("10min"), freq="65s")
+    jd, fr = _jd_split(t)
+    e, r, v = ref.sgp4(jd, fr)
+    gsz = int(((H * 3600) + 1200) / 60) + 2
+    store = GridStore(tmp_path / "g", epoch - pd.Timedelta("10min"), 60.0, gsz, len(cat) + 1)
+    rows = []
+    for k in range(len(cat)):
+        meta, tt, x = parse_ocm(write_ocm(cat.norad[k], t, np.c_[r[k], v[k]]))
+        kk = store.add(meta, tt, x, f"{cat.norad[k]}.ocm")
+        rows.append(dict(norad=int(cat.norad[k]), k=kk, file=f"{cat.norad[k]}.ocm", name="", type="", rcs=""))
+    # a candidate ephemeris of object 0 (same designator) must never be screened against object 0
+    meta, tt, x = parse_ocm(write_ocm(cat.norad[0], t, np.c_[r[0], v[0]] + np.r_[0.01, 0, 0, 0, 0, 0]))
+    rows.append(dict(norad=int(cat.norad[0]), k=store.add(meta, tt, x, "cand.ocm"), file="cand.ocm", name="", type="", rcs=""))
+    store.close()
+    g, _ = screen(pd.DataFrame(rows), epoch, hours=H, d_km=40, grid=dict(root=tmp_path / "g", t_ref=epoch - pd.Timedelta("10min")))
+    s, _ = screen(cat, epoch, hours=H, d_km=40)
+    assert len(s) > 5
+    assert not ((g.i == g.j)).any()
+    key = lambda d: set(zip(d.i, d.j, d.tca.dt.round("2s")))
+    gs_ = g[(g.file_i != "cand.ocm") & (g.file_j != "cand.ocm")]
+    m = s.merge(gs_, on=["i", "j"], suffixes=("_s", "_g"))
+    m = m[(m.tca_s - m.tca_g).abs() < pd.Timedelta("5s")]
+    assert len(m) == len(s) == len(gs_)
+    assert (m.tca_s - m.tca_g).abs().max() < pd.Timedelta("20ms")
+    assert (m.miss_km_s - m.miss_km_g).abs().max() < 0.005            # 5 m (float32 grid + interpolation)
