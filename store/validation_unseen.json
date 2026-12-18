@@ -1,0 +1,230 @@
+{
+ "method": "synthetic impacts in element-set histories fitted in the TLE text format",
+ "trials_per_cell": 20,
+ "single_events": {
+  "good tracking (50 m, 1 cm/s)": {
+   "0.05 m/s": {
+    "n": 20,
+    "median_time_err_s": 24232.641,
+    "median_dv_err_ms": 0.0371,
+    "detected": 0.3,
+    "time_inside_interval": 0.8,
+    "median_direction_err_deg": 31.634,
+    "p90_direction_err_deg": 53.778,
+    "median_impactor_inclination_err_deg": 13.152,
+    "median_impactor_node_err_deg": 35.948,
+    "share_plane_within_5deg": 0.0
+   },
+   "0.1 m/s": {
+    "n": 20,
+    "median_time_err_s": 12336.351,
+    "median_dv_err_ms": 0.0208,
+    "detected": 0.55,
+    "time_inside_interval": 0.75,
+    "median_direction_err_deg": 20.485,
+    "p90_direction_err_deg": 40.017,
+    "median_impactor_inclination_err_deg": 20.527,
+    "median_impactor_node_err_deg": 28.902,
+    "share_plane_within_5deg": 0.0
+   },
+   "0.3 m/s": {
+    "n": 20,
+    "median_time_err_s": 5682.561,
+    "median_dv_err_ms": 0.0188,
+    "detected": 1.0,
+    "time_inside_interval": 0.7,
+    "median_direction_err_deg": 9.31,
+    "p90_direction_err_deg": 19.747,
+    "median_impactor_inclination_err_deg": 4.458,
+    "median_impactor_node_err_deg": 7.909,
+    "share_plane_within_5deg": 0.25
+   },
+   "1.0 m/s": {
+    "n": 19,
+    "median_time_err_s": 64.235,
+    "median_dv_err_ms": 0.0139,
+    "detected": 1.0,
+    "time_inside_interval": 0.947,
+    "median_direction_err_deg": 5.29,
+    "p90_direction_err_deg": 9.788,
+    "median_impactor_inclination_err_deg": 1.134,
+    "median_impactor_node_err_deg": 2.565,
+    "share_plane_within_5deg": 0.684
+   },
+   "3.0 m/s": {
+    "n": 20,
+    "median_time_err_s": 15.082,
+    "median_dv_err_ms": 0.0293,
+    "detected": 1.0,
+    "time_inside_interval": 1.0,
+    "median_direction_err_deg": 2.895,
+    "p90_direction_err_deg": 8.237,
+    "median_impactor_inclination_err_deg": 0.78,
+    "median_impactor_node_err_deg": 3.682,
+    "share_plane_within_5deg": 0.65
+   }
+  },
+  "typical public element set (200 m, 4 cm/s)": {
+   "0.05 m/s": {
+    "n": 20,
+    "median_time_err_s": 35025.132,
+    "median_dv_err_ms": 0.1378,
+    "detected": 0.05,
+    "time_inside_interval": 0.25,
+    "median_direction_err_deg": 97.729,
+    "p90_direction_err_deg": 139.222,
+    "median_impactor_inclination_err_deg": 35.869,
+    "median_impactor_node_err_deg": 58.641,
+    "share_plane_within_5deg": 0.0
+   },
+   "0.1 m/s": {
+    "n": 18,
+    "median_time_err_s": 38091.784,
+    "median_dv_err_ms": 0.1615,
+    "detected": 0.056,
+    "time_inside_interval": 0.722,
+    "median_direction_err_deg": 54.494,
+    "p90_direction_err_deg": 125.356,
+    "median_impactor_inclination_err_deg": 22.17,
+    "median_impactor_node_err_deg": 79.52,
+    "share_plane_within_5deg": 0.056
+   },
+   "0.3 m/s": {
+    "n": 20,
+    "median_time_err_s": 13194.255,
+    "median_dv_err_ms": 0.0639,
+    "detected": 0.05,
+    "time_inside_interval": 0.4,
+    "median_direction_err_deg": 35.477,
+    "p90_direction_err_deg": 76.424,
+    "median_impactor_inclination_err_deg": 25.334,
+    "median_impactor_node_err_deg": 36.013,
+    "share_plane_within_5deg": 0.05
+   },
+   "1.0 m/s": {
+    "n": 20,
+    "median_time_err_s": 5770.712,
+    "median_dv_err_ms": 0.0819,
+    "detected": 1.0,
+    "time_inside_interval": 0.4,
+    "median_direction_err_deg": 12.964,
+    "p90_direction_err_deg": 23.16,
+    "median_impactor_inclination_err_deg": 3.694,
+    "median_impactor_node_err_deg": 17.334,
+    "share_plane_within_5deg": 0.1
+   },
+   "3.0 m/s": {
+    "n": 20,
+    "median_time_err_s": 86.81,
+    "median_dv_err_ms": 0.0847,
+    "detected": 1.0,
+    "time_inside_interval": 0.6,
+    "median_direction_err_deg": 5.006,
+    "p90_direction_err_deg": 12.283,
+    "median_impactor_inclination_err_deg": 1.743,
+    "median_impactor_node_err_deg": 4.325,
+    "share_plane_within_5deg": 0.5
+   }
+  }
+ },
+ "hidden_cloud": {
+  "truth": {
+   "inc_deg": 98.6,
+   "raan_deg_at_ref": 140.0,
+   "alt_km": [
+    760,
+    800
+   ]
+  },
+  "cloud_events": 8,
+  "decoy_events": 8,
+  "per_event_plane": [
+   {
+    "inc": 97.31,
+    "node": 137.35
+   },
+   {
+    "inc": 99.16,
+    "node": 139.41
+   },
+   {
+    "inc": 99.28,
+    "node": 131.47
+   },
+   {
+    "inc": 93.71,
+    "node": 134.0
+   },
+   {
+    "inc": 102.64,
+    "node": 127.39
+   },
+   {
+    "inc": 95.13,
+    "node": 143.45
+   },
+   {
+    "inc": 102.89,
+    "node": 139.14
+   },
+   {
+    "inc": 96.73,
+    "node": 136.66
+   }
+  ],
+  "groups_cloud_only": [
+   {
+    "events": 5,
+    "objects": [
+     20000,
+     20001,
+     20002,
+     20005,
+     20007
+    ],
+    "inc_deg": 97.31276957121538,
+    "raan_ref_deg": 137.3512261961231,
+    "alt_km": [
+     763.843580549048,
+     795.0548242086325
+    ],
+    "first": "2025-11-21 07:47:40",
+    "last": "2025-11-22 06:39:40"
+   }
+  ],
+  "groups_with_decoys": [
+   {
+    "events": 5,
+    "objects": [
+     20000,
+     20001,
+     20002,
+     20005,
+     20007
+    ],
+    "inc_deg": 97.31276957121538,
+    "raan_ref_deg": 137.3512261961231,
+    "alt_km": [
+     763.843580549048,
+     795.0548242086325
+    ],
+    "first": "2025-11-21 07:47:40",
+    "last": "2025-11-22 06:39:40"
+   }
+  ]
+ },
+ "null_trials": {
+  "good tracking (50 m, 1 cm/s)": {
+   "n": 20,
+   "median_ms": 0.0406,
+   "p99_ms": 0.119,
+   "detection_floor_ms": 0.119
+  },
+  "typical public element set (200 m, 4 cm/s)": {
+   "n": 20,
+   "median_ms": 0.1698,
+   "p99_ms": 0.6075,
+   "detection_floor_ms": 0.6075
+  }
+ }
+}

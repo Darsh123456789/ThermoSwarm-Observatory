@@ -299,7 +299,7 @@ def sentinel_html():
     try:
         f = json.loads(path.read_text())
         c = f["counts"]
-        al = {k: len(v) for k, v in f.get("alerts", {}).items()}
+        al = {k: (len(v) if not isinstance(v, dict) else sum(len(x) for x in v.values())) for k, v in f.get("alerts", {}).items()}
         body += (f"<div class='kpis'>"
                  f"<div class='kpi'><div class='muted'>Objects screened</div><b>{c['screened']:,}</b><div class='muted'>{f['source']} &middot; {f['generated']} UTC</div></div>"
                  f"<div class='kpi'><div class='muted'>Approaches &lt; 5 km / 1 km (72 h)</div><b>{c['approaches_5km']:,} / {c['approaches_1km']:,}</b><div class='muted'>regime: {f['regime']}</div></div>"
@@ -346,6 +346,24 @@ def sentinel_html():
         v.append(f"<li><b>Re-entry windows:</b> {r['predictions']} predictions for {r['objects']} objects with known decay dates; "
                  f"median error {l7['median_abs_err_days']:.1f} days at 7 days out; the 90% windows contained "
                  f"{r['out_of_sample_coverage_mean'] * 100:.0f}% of re-entries on held-out objects (small sample).</li>")
+    except Exception:
+        pass
+    try:
+        u = json.loads((C.STORE / "validation_unseen.json").read_text())
+        g1 = u["single_events"]["good tracking (50 m, 1 cm/s)"]["1.0 m/s"]
+        t3 = u["single_events"]["typical public element set (200 m, 4 cm/s)"]["3.0 m/s"]
+        fl = u["null_trials"]
+        cloud = (u.get("hidden_cloud") or {}).get("groups_with_decoys") or []
+        v.append("<li><b>Unseen objects (impacts by untracked debris):</b> impacts planted in synthetic element-set "
+                 f"histories. A 1 m/s kick on a well-tracked object is timed to a median {g1['median_time_err_s']:.0f} s and the "
+                 f"impactor's orbital plane recovered to {g1['median_impactor_inclination_err_deg']:.1f}&deg; in inclination and "
+                 f"{g1['median_impactor_node_err_deg']:.1f}&deg; in node; with typical public element sets a 3 m/s kick gives "
+                 f"{t3['median_impactor_inclination_err_deg']:.1f}&deg; and {t3['median_impactor_node_err_deg']:.1f}&deg;. Detection floor "
+                 f"(99% of no-impact controls below): {fl['good tracking (50 m, 1 cm/s)']['detection_floor_ms']:.2f} m/s well tracked, "
+                 f"{fl['typical public element set (200 m, 4 cm/s)']['detection_floor_ms']:.2f} m/s typical."
+                 + (f" A hidden debris cloud striking 8 objects was found from {cloud[0]['events']} of its impacts, plane within "
+                    f"{abs(cloud[0]['inc_deg'] - 98.6):.1f}&deg; / {abs(cloud[0]['raan_ref_deg'] - 140):.1f}&deg; of the truth, with no decoy joining it."
+                    if cloud else "") + "</li>")
     except Exception:
         pass
     v.append("<li><b>Screening completeness:</b> checked against a brute-force search (every pair, 1-s steps, same refinement): "

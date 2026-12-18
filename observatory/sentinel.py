@@ -46,6 +46,14 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
     if hist is None:
         hist = update_history(cat, keep_days=45) if source else cat
     published_map = export_for_map(cat, source, MAP)
+    if not published_map and source is not None:
+        # screening used a source that may not be republished (Space-Track): build the public map
+        # from CelesTrak's public catalogue instead
+        try:
+            from .catalog import fetch_celestrak
+            published_map = export_for_map(fetch_celestrak(), "celestrak", MAP)
+        except Exception as ex:
+            log["map_error"] = str(ex)[:200]
     log["map_published"] = bool(published_map)
 
     # ---- screening
@@ -91,18 +99,45 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
     log["plans"] = len(plans)
 
     # ---- anomalies
-    alerts = dict(manoeuvres=[], fragmentations=[], reentries=[], drag_changes=[], track_gaps=[])
+    alerts = dict(manoeuvres=[], fragmentations=[], reentries=[], drag_changes=[], track_gaps=[],
+                  unseen=dict(impacts=[], populations=[], disturbances=[], releases=[], docking=[]))
+    known = set(int(x) for x in IDS.read_text().split()) if IDS.exists() else set()
+    man_all = None
     try:
         recent = hist[hist.jd >= now.to_julian_date() - 45]
-        man, _ = detect_manoeuvres(recent)
-        if len(man):
-            man = man[man.t >= now - pd.Timedelta("3D")].merge(cat[["norad", "name", "type"]], on="norad", how="left")
+        man_all, _ = detect_manoeuvres(recent)
+        if len(man_all):
+            man = man_all[man_all.t >= now - pd.Timedelta("3D")].merge(cat[["norad", "name", "type"]], on="norad", how="left")
+            try:                                       # what was nearby: proximity operation / impact / manoeuvre
+                from .unseen import classify_activity
+                man = classify_activity(man.sort_values("t", ascending=False).head(200), cat)
+            except Exception as ex:
+                log["activity_error"] = str(ex)[:200]
             alerts["manoeuvres"] = man.sort_values("t", ascending=False).head(200).assign(
                 t=lambda d: d.t.astype(str).str[:19]).to_dict("records")
     except Exception as ex:
         log["manoeuvre_error"] = str(ex)[:200]
+    # ---- unseen objects: impacts by untracked debris, hidden populations, releases, dockings
     try:
-        known = set(int(x) for x in IDS.read_text().split()) if IDS.exists() else set()
+        from .unseen import scan as unseen_scan, release_candidates
+        if man_all is not None and len(man_all):
+            m30 = man_all[man_all.t >= now - pd.Timedelta("30D")].copy()
+            m30["mag"] = (m30.da_km - m30.expected_km).abs() + 50 * m30.di_deg.abs()
+            imp, pops, dist = unseen_scan(hist, cat, m30.sort_values("mag", ascending=False).head(150),
+                                          now.to_julian_date(), errmodel=ErrorModel.load())
+            if len(imp):
+                imp = imp.drop(columns=["r"]).merge(cat[["norad", "name", "type"]], on="norad", how="left")
+                for c_ in ("t", "t_lo", "t_hi"):
+                    imp[c_] = imp[c_].map(_ts)
+                alerts["unseen"]["impacts"] = imp.sort_values("t", ascending=False).head(100).to_dict("records")
+            alerts["unseen"]["populations"], alerts["unseen"]["disturbances"] = pops, dist
+        if known:
+            rel = release_candidates(cat, known, now)
+            if len(rel):
+                alerts["unseen"]["releases"] = rel.head(50).to_dict("records")
+    except Exception as ex:
+        log["unseen_error"] = f"{type(ex).__name__}: {ex}"[:300]
+    try:
         if known:
             fr = detect_fragmentation(cat, known, now)
             for f in fr.to_dict("records") if len(fr) else []:
@@ -133,8 +168,15 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
             alerts["drag_changes"] = dc.assign(since=dc.since.astype(str).str[:19]).to_dict("records")
     except Exception as ex:
         log["drag_change_error"] = str(ex)[:200]
-    alerts["track_gaps"] = track_gaps(cat, now).head(100).to_dict("records")
-    log["alerts"] = {k: len(v) for k, v in alerts.items()}
+    gaps = track_gaps(cat, now)
+    alerts["track_gaps"] = gaps.head(100).to_dict("records")
+    try:
+        from .unseen import docking_candidates
+        alerts["unseen"]["docking"] = docking_candidates(ev.attrs.get("coorbiting", []) if len(ev) else [], gaps)
+    except Exception as ex:
+        log["docking_error"] = str(ex)[:200]
+    log["alerts"] = {k: (len(v) if not isinstance(v, dict) else {kk: len(vv) for kk, vv in v.items()})
+                     for k, v in alerts.items()}
 
     # ---- publish
     keep = ["i", "j", "name_i", "name_j", "type_i", "type_j", "tca", "miss_km", "vrel_kms", "dR_km", "dT_km",
@@ -169,7 +211,13 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
                       "requests better tracking or its own ephemeris before deciding."])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(C.clean_json(out), default=str, allow_nan=False, separators=(",", ":")))
-    row = dict(day=str(now.date()), **counts, **{f"alerts_{k}": v for k, v in log["alerts"].items()},
+    flat = {}
+    for k, v in log["alerts"].items():
+        if isinstance(v, dict):
+            flat.update({f"alerts_{k}_{kk}": vv for kk, vv in v.items()})
+        else:
+            flat[f"alerts_{k}"] = v
+    row = dict(day=str(now.date()), **counts, **flat,
                source=source, seconds=round(time.time() - t_start))
     old = pd.read_csv(SUMMARY) if SUMMARY.exists() else pd.DataFrame()
     pd.concat([old[old.day != row["day"]] if len(old) else old, pd.DataFrame([row])]).to_csv(SUMMARY, index=False)

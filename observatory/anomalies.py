@@ -95,7 +95,15 @@ def detect_manoeuvres(hist, use_swarm=True, k_sigma=6.0, floor_km=0.15, inc_floo
     else:
         r = r.copy()
         r["S"] = 1.0
+    # the first weeks of an object's history have no causal baseline yet: use its first one (these
+    # old rows only serve as noise history; alerts are raised on recent rows, whose baseline is causal)
+    r["base"] = r.groupby("norad").base.transform(lambda x: x.bfill())
     r["expected"] = r.base * r.S * r.dt
+    # objects without measurable decay (high orbits): no drag expectation, but a sudden change in
+    # a or the plane is still caught against their own noise level
+    nodecay = ~np.isfinite(r.base)
+    known = r.groupby("norad").base.transform(lambda x: np.isfinite(x).any())
+    r.loc[nodecay & ~known, "expected"] = 0.0
     r["resid"] = r.da - r.expected
     out = []
     for norad, g in r.groupby("norad", sort=False):
@@ -107,11 +115,11 @@ def detect_manoeuvres(hist, use_swarm=True, k_sigma=6.0, floor_km=0.15, inc_floo
         # local, causal noise scale: robust spread of the previous 30 residuals (noise grows as an
         # object sinks and decays faster, so a single per-object scale is wrong)
         rs_ = pd.Series(res)
-        med = rs_.rolling(30, min_periods=10, closed="left").median()
-        sig = 1.4826 * (rs_ - med).abs().rolling(30, min_periods=10, closed="left").median()
+        med = rs_.rolling(30, min_periods=6, closed="left").median()
+        sig = 1.4826 * (rs_ - med).abs().rolling(30, min_periods=6, closed="left").median()
         di_ = pd.Series(di)
-        sig_i = 1.4826 * (di_ - di_.rolling(30, min_periods=10, closed="left").median()).abs() \
-            .rolling(30, min_periods=10, closed="left").median()
+        sig_i = 1.4826 * (di_ - di_.rolling(30, min_periods=6, closed="left").median()).abs() \
+            .rolling(30, min_periods=6, closed="left").median()
         for k, row in enumerate(g.itertuples()):
             if not np.isfinite(sig.iloc[k]):
                 continue
