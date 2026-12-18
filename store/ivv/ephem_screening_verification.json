@@ -1,0 +1,106 @@
+{
+ "window": [
+  "2025-01-01 12:00:00",
+  "2025-01-08 12:00:00"
+ ],
+ "ephemerides": 26793,
+ "objects": 26772,
+ "convert": {
+  "files": 26810,
+  "kept": 26793,
+  "skipped": {
+   "od_epoch_too_old": 17,
+   "empty": 0,
+   "no_overlap": 0
+  },
+  "seconds": 869
+ },
+ "screen_seconds": 2885,
+ "events": 1118551,
+ "grid_dt_s": 60.0,
+ "step_s": 10.0,
+ "spherical": {
+  "config": "spherical",
+  "key_events": 913330,
+  "our_events": 912699,
+  "matched": 0,
+  "recall": 0.0,
+  "precision": 0.0,
+  "abs_dTCA_ms_quantiles": {},
+  "abs_dmiss_m_quantiles": {},
+  "by_class": {
+   "osiris_rex": {
+    "key_events": 8,
+    "our_events": 8,
+    "recall": 0.0,
+    "precision": 0.0
+   },
+   "maneuver": {
+    "key_events": 3991,
+    "our_events": 1685,
+    "recall": 0.0,
+    "precision": 0.0
+   },
+   "historical_cdm": {
+    "key_events": 11112,
+    "our_events": 12449,
+    "recall": 0.0,
+    "precision": 0.0
+   },
+   "fictitious": {
+    "key_events": 148,
+    "our_events": 148,
+    "recall": 0.0,
+    "precision": 0.0
+   },
+   "tle": {
+    "key_events": 898071,
+    "our_events": 898409,
+    "recall": 0.0,
+    "precision": 0.0
+   }
+  }
+ },
+ "sfsh": {
+  "config": "sfsh",
+  "key_events": 283595,
+  "our_events": 283540,
+  "matched": 0,
+  "recall": 0.0,
+  "precision": 0.0,
+  "abs_dTCA_ms_quantiles": {},
+  "abs_dmiss_m_quantiles": {},
+  "by_class": {
+   "osiris_rex": {
+    "key_events": 11,
+    "our_events": 11,
+    "recall": 0.0,
+    "precision": 0.0
+   },
+   "maneuver": {
+    "key_events": 2174,
+    "our_events": 795,
+    "recall": 0.0,
+    "precision": 0.0
+   },
+   "historical_cdm": {
+    "key_events": 3512,
+    "our_events": 4968,
+    "recall": 0.0,
+    "precision": 0.0
+   },
+   "fictitious": {
+    "key_events": 281,
+    "our_events": 280,
+    "recall": 0.0,
+    "precision": 0.0
+   },
+   "tle": {
+    "key_events": 277617,
+    "our_events": 277486,
+    "recall": 0.0,
+    "precision": 0.0
+   }
+  }
+ }
+}
