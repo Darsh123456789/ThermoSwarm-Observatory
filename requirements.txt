@@ -9,3 +9,4 @@ xgboost==3.4.1
 scikit-learn==1.9.1
 requests==2.34.2
 pytest==9.2.0
+astropy==8.0.3

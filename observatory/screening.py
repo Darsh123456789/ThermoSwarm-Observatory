@@ -403,5 +403,6 @@ def assess(events, errmodel, band_terms, regime="quiet", now=None, n_scan=9, sto
     out["drag_bound1_m"] = out["drag_bound2_m"] = bound * 1e3
     out["mahalanobis"], out["covariance_diluted"] = md, dil
     out["hbr_m"], out["sigT1_km"], out["sigT2_km"], out["lead_h"] = hbr, s1[:, 1], s2[:, 1], lead
+    out["sigR1_km"], out["sigN1_km"], out["sigR2_km"], out["sigN2_km"] = s1[:, 0], s1[:, 2], s2[:, 0], s2[:, 2]
     out["storm_factor_T1"], out["storm_factor_T2"] = storm_k[:, 0], storm_k[:, 1]
     return classify(out)

@@ -191,6 +191,28 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
             if source in ("tracss", "celestrak", None):     # states only from republishable sources
                 rec["r1"], rec["r2"] = [round(x, 3) for x in e["r1"]], [round(x, 3) for x in e["r2"]]
             events.append(rec)
+    # ---- standard conjunction messages (CCSDS CDM) for the riskiest approaches
+    cdm_dir = C.DOCS / "cdm"
+    n_cdm = 0
+    try:
+        import shutil
+        if cdm_dir.exists():
+            shutil.rmtree(cdm_dir)
+        if len(ev) and source in ("tracss", "celestrak", None):
+            from .cdm import write_cdm
+            cdm_dir.mkdir(parents=True, exist_ok=True)
+            index = []
+            for e in ev.sort_values(["pc_max", "miss_km"], ascending=[False, True]).head(50).to_dict("records"):
+                txt = write_cdm(e, created=now)
+                mid = txt.split("MESSAGE_ID = ")[1].split("\n")[0].strip()
+                (cdm_dir / f"{mid}.cdm").write_text(txt)
+                index.append(dict(file=f"{mid}.cdm", i=int(e["i"]), j=int(e["j"]), tca=_ts(e["tca"]),
+                                  pc=e["pc_nominal"], pc_max=e["pc_max"]))
+            (cdm_dir / "index.json").write_text(json.dumps(C.clean_json(index), default=str))
+            n_cdm = len(index)
+    except Exception as ex:
+        log["cdm_error"] = str(ex)[:200]
+    log["cdm_published"] = n_cdm
     counts = dict(screened=n_screened, approaches_5km=int(len(ev)),
                   approaches_1km=int((ev.miss_km < 1).sum()) if len(ev) else 0,
                   high=int((ev.cat_max == "high").sum()) if len(ev) else 0,

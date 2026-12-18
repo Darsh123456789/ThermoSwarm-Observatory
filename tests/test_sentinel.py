@@ -344,3 +344,22 @@ def test_assess_applies_storm_rule_only_in_storms():
     s = assess(ev, em, {}, now=now, storm_rule=rule, kp_storm=6.0).iloc[0]
     assert q.storm_factor_T1 == 1.0 and abs(s.storm_factor_T1 - 2.0) < 1e-9
     assert abs(s.sigT1_km / q.sigT1_km - 2.0) < 1e-9
+
+
+def test_cdm_roundtrip_preserves_pc():
+    from observatory.cdm import write_cdm
+    from observatory.collision import read_cdm
+    from observatory.errmodel import ErrorModel
+    from observatory.screening import assess, screen
+    epoch = pd.Timestamp("2026-01-01")
+    cat = random_catalog(150, epoch, seed=2)
+    ev, _ = screen(cat, epoch, hours=3, d_km=20)
+    assert len(ev)
+    a = assess(ev, ErrorModel.load(), {}, now=epoch)
+    for e in a.head(5).to_dict("records"):
+        text = write_cdm(e, created=epoch)
+        c = read_cdm(text)
+        assert abs(c.hbr - e["hbr_m"]) < 1e-6
+        assert "REF_FRAME = GCRF" in text and "COLLISION_PROBABILITY =" in text
+        pc_back = c.pc()
+        assert abs(pc_back - e["pc_nominal"]) <= 1e-3 * e["pc_nominal"] + 1e-30

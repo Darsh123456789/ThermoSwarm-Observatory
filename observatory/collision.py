@@ -179,6 +179,9 @@ def read_cdm(text):
     """Minimal CCSDS 508.0 KVN conjunction data message reader -> Conjunction."""
     head, objs, cur = {}, [], None
     for line in text.splitlines():
+        hm = re.match(r"\s*COMMENT\s+HBR\s*=\s*([0-9.eE+-]+)", line)
+        if hm and cur is None:
+            head["HBR"] = hm.group(1)
         line = line.split("COMMENT")[0].strip()
         m = re.match(r"([A-Z0-9_]+)\s*=\s*([^\[]*)", line)
         if not m:
