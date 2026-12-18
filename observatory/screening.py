@@ -384,9 +384,35 @@ HBR_BY_RCS = {"SMALL": 0.5, "MEDIUM": 1.5, "LARGE": 5.0}
 HBR_DEFAULT = 2.0
 
 
-def hbr_m(rcs_i, rcs_j):
-    """Combined hard-body radius (m) from radar cross-section size classes."""
-    return HBR_BY_RCS.get(str(rcs_i).upper(), HBR_DEFAULT) + HBR_BY_RCS.get(str(rcs_j).upper(), HBR_DEFAULT)
+_HBR_TABLE = None
+
+
+def hbr_table():
+    """Per-object hard-body radii (m) from the TraCSS / Aerospace IV&V size file (CC0, ~26,800 catalogue
+    objects as of January 2025); objects not in it fall back to the radar cross-section class."""
+    global _HBR_TABLE
+    if _HBR_TABLE is None:
+        try:
+            sv = pd.read_csv(C.ROOT / "data" / "ivv" / "AerospaceIVVDataset_20251009a_Size_ScreeningVolumes.csv.gz")
+            sv = sv[sv.catalog_num < 90000].drop_duplicates("catalog_num")
+            _HBR_TABLE = dict(zip(sv.catalog_num.astype(int), sv.HBR.astype(float)))
+        except Exception:
+            _HBR_TABLE = {}
+    return _HBR_TABLE
+
+
+def hbr_obj(norad, rcs):
+    t = hbr_table()
+    try:
+        return t[int(norad)]
+    except (KeyError, ValueError, TypeError):
+        return HBR_BY_RCS.get(str(rcs).upper(), HBR_DEFAULT)
+
+
+def hbr_m(rcs_i, rcs_j, norad_i=None, norad_j=None):
+    """Combined hard-body radius (m): per-object radii from the official size file where known, else
+    from radar cross-section size classes."""
+    return hbr_obj(norad_i, rcs_i) + hbr_obj(norad_j, rcs_j)
 
 
 def assess(events, errmodel, band_terms, regime="quiet", now=None, n_scan=9, storm_rule=None, kp_storm=None):
@@ -422,7 +448,7 @@ def assess(events, errmodel, band_terms, regime="quiet", now=None, n_scan=9, sto
     for k in range(3):
         c1[:, k, k] = s1[:, k] ** 2
         c2[:, k, k] = s2[:, k] ** 2                    # km^2
-    hbr = np.array([hbr_m(a, b) for a, b in zip(ev.rcs_i, ev.rcs_j)], float)
+    hbr = np.array([hbr_m(a, b, i, j) for a, b, i, j in zip(ev.rcs_i, ev.rcs_j, ev.i, ev.j)], float)
     lead = np.maximum((tca - now).dt.total_seconds().to_numpy() / 3600, 1.0)
     # drag-induced along-track terms (km) per event (both objects share the altitude at TCA)
     bt = band_terms or {}

@@ -289,7 +289,7 @@ def test_batch_assess_matches_per_event_storm_aware():
         tj = e.tca.to_julian_date()
         c = Conjunction(np.array(e.r1) * 1e3, np.array(e.v1) * 1e3, em.cov_rtn_m2(500, tj - e.epoch_i),
                         np.array(e.r2) * 1e3, np.array(e.v2) * 1e3, em.cov_rtn_m2(500, tj - e.epoch_j),
-                        hbr_m(e.rcs_i, e.rcs_j), lead_h=max((e.tca - now).total_seconds() / 3600, 1), alt1=500, alt2=500)
+                        hbr_m(e.rcs_i, e.rcs_j, e.i, e.j), lead_h=max((e.tca - now).total_seconds() / 3600, 1), alt1=500, alt2=500)
         ref = storm_aware(c, bt, n_scan=9)
         for col in ("pc_nominal", "pc_storm"):
             assert abs(getattr(o, col) - ref[col]) <= 1e-3 * ref[col] + 1e-300

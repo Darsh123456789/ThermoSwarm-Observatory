@@ -53,7 +53,7 @@ def write_cdm(e, created=None, message_id=None):
         f"MESSAGE_ID = {mid}",
         "COMMENT Research prototype, not an operational conjunction service. Element-set based; covariance from "
         "a calibrated empirical error model.",
-        f"COMMENT HBR = {_f(e.get('hbr_m', 1.0), 3)} [m]",
+        f"COMMENT HBR = {_f(e.get('hbr_m', 1.0), 6)} [m]",
         f"COMMENT STORM_AWARE_PC = {_e(e.get('pc_storm'))}",
         f"COMMENT WORST_CASE_PC_IN_DRAG_INTERVAL = {_e(e.get('pc_max'))}",
         f"COMMENT COVARIANCE_DILUTED = {'YES' if e.get('covariance_diluted') else 'NO'}",

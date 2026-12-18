@@ -100,7 +100,7 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
             r1, v1, r2, v2 = (np.array(x) * 1e3 for x in (e.r1, e.v1, e.r2, e.v2))
             if movable[0] == 2:                         # manoeuvring object goes first
                 r1, v1, r2, v2, c1, c2 = r2, v2, r1, v1, c2, c1
-            conj = Conjunction(r1, v1, c1, r2, v2, c2, hbr_m(e.rcs_i, e.rcs_j), lead_h=e.lead_h,
+            conj = Conjunction(r1, v1, c1, r2, v2, c2, hbr_m(e.rcs_i, e.rcs_j, e.i, e.j), lead_h=e.lead_h,
                                alt1=e.alt_km, alt2=e.alt_km)
             s1, sh1, _ = drag_terms(e.alt_km, e.lead_h, band_terms or {})
             p = plan(conj, (s1 ** 2, sh1), (s1 ** 2, sh1))
