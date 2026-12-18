@@ -41,36 +41,15 @@ def log(*a):
 
 
 # ------------------------------------------------------------------ element sets (Space-Track)
-def fetch_history(ids, start="2024-12-18", end="2025-01-03", chunk=250):
+def fetch_history(ids, start="2024-12-18", end="2025-01-03", chunk=200):
     path = WORK / "gp_history.parquet"
     if path.exists():
         return pd.read_parquet(path)
-    s = requests.Session()
-    s.post("https://www.space-track.org/ajaxauth/login",
-           data={"identity": os.environ["SPACETRACK_USER"], "password": os.environ["SPACETRACK_PASS"]},
-           timeout=60).raise_for_status()
-    rows = []
-    for k in range(0, len(ids), chunk):
-        part = ",".join(str(i) for i in ids[k:k + chunk])
-        url = ("https://www.space-track.org/basicspacedata/query/class/gp_history/NORAD_CAT_ID/" + part +
-               f"/EPOCH/{start}--{end}/predicates/NORAD_CAT_ID,EPOCH,CREATION_DATE,TLE_LINE1,TLE_LINE2"
-               "/orderby/NORAD_CAT_ID,EPOCH/format/json")
-        for attempt in range(5):
-            r = s.get(url, timeout=600)
-            if r.status_code == 200:
-                break
-            log("retry", r.status_code)
-            time.sleep(30 * (attempt + 1))
-        r.raise_for_status()
-        rows.extend(r.json())
-        log(f"element sets: {k + chunk}/{len(ids)} objects, {len(rows)} sets")
-        time.sleep(2.5)                     # Space-Track: < 30 requests per minute
-    s.get("https://www.space-track.org/ajaxauth/logout", timeout=30)
-    df = pd.DataFrame(rows)
-    df["norad"] = df.NORAD_CAT_ID.astype(int)
-    df["epoch"] = pd.to_datetime(df.EPOCH)
-    df["created"] = pd.to_datetime(df.CREATION_DATE)
-    df = df.drop(columns=["NORAD_CAT_ID", "EPOCH", "CREATION_DATE"]).drop_duplicates(["norad", "TLE_LINE1"])
+    from observatory.spacetrack import SpaceTrack
+    st = SpaceTrack()
+    df = st.gp_history(ids, start, end, chunk=chunk,
+                       predicates="NORAD_CAT_ID,EPOCH,CREATION_DATE,TLE_LINE1,TLE_LINE2")
+    st.close()
     df.to_parquet(path)
     return df
 
