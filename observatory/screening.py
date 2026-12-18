@@ -280,7 +280,20 @@ def refine(s1, s2, t_guess, window_s):
         if e1 or e2:
             return 1e9
         return float(np.sqrt((r2[0] - r1[0]) ** 2 + (r2[1] - r1[1]) ** 2 + (r2[2] - r1[2]) ** 2))
-    res = minimize_scalar(dist, bounds=(-window_s, window_s), method="bounded", options=dict(xatol=1e-3))
+    # slow encounters can have their minimum outside the first window: recentre on the edge and
+    # search again (up to 8 windows) so the reported TCA is the true local minimum, not the edge
+    x0 = 0.0
+    for _ in range(8):
+        res = minimize_scalar(lambda x: dist(x0 + x), bounds=(-window_s, window_s), method="bounded",
+                              options=dict(xatol=1e-4))
+        if abs(float(res.x)) < window_s * 0.98:
+            break
+        x0 += float(res.x)
+    res.x = x0 + float(res.x)
+    # polish to sub-millisecond on a narrow bracket
+    res2 = minimize_scalar(dist, bounds=(res.x - 0.05, res.x + 0.05), method="bounded", options=dict(xatol=1e-6))
+    if res2.fun <= dist(res.x):
+        res.x = float(res2.x)
     jd = jd0 + float(res.x) / 86400.0
     r1, v1 = _state(s1, jd)
     r2, v2 = _state(s2, jd)
@@ -290,7 +303,7 @@ def refine(s1, s2, t_guess, window_s):
     dr, dv = r2 - r1, v2 - v1
     rng = np.linalg.norm(dr)
     rdot = float(dr @ dv / rng) if rng > 0 else 0.0
-    local_min = abs(float(res.x)) < window_s - 0.01 or abs(rdot) < 1e-4
+    local_min = abs(rdot) < 1e-3 * max(np.linalg.norm(dv), 1e-6) or abs(rdot) < 1e-4
     R = r1 / np.linalg.norm(r1)
     N = np.cross(r1, v1); N /= np.linalg.norm(N)
     T = np.cross(N, R)

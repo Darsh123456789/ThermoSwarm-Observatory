@@ -232,7 +232,7 @@ def build(source="auto"):
 
     feed = "feed/latest.json" if d["stream"] == "live" else "feed/backtest.json"
     heat = heatmap_svg(d["bmap"]) if len(d["bmap"]) else ""
-    snt_html = sentinel_html()
+    snt_html = sentinel_html() + ivv_html()
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ThermoSwarm Observatory</title>
 <style>{CSS}</style></head><body><main>
@@ -352,6 +352,59 @@ def sentinel_html():
              "no high-speed approach was missed. Burn displacements match a numerical orbit integration with Earth's "
              "oblateness to within 0.3% over five orbits.</li>")
     return head + body + "<h3>How we know it works</h3><ul>" + "".join(v) + "</ul></div>"
+
+
+def ivv_html():
+    """Results of the verification against the TraCSS / Aerospace IV&V answer keys (CC0)."""
+    def load(f):
+        try:
+            return json.loads((C.STORE / "ivv" / f).read_text())
+        except Exception:
+            return None
+    pcv, scr = load("pc_verification.json"), load("screening_verification.json")
+    if not pcv and not scr:
+        return ""
+    rows = []
+    if pcv:
+        for k, lab in (("spherical", "10-km spherical key"), ("sfsh", "Spaceflight Safety Handbook key")):
+            r = pcv.get(k)
+            if r:
+                rows.append(f"<tr><td>{lab}</td><td>{r['events']:,}</td><td>{100 * r['pc_within_1pct']:.4f}%</td>"
+                            f"<td>{100 * r['pc_category_agreement']:.4f}%</td><td>{100 * r['mahalanobis_within_1pct']:.3f}%</td>"
+                            f"<td>{100 * r['dilution_agreement']:.2f}%</td></tr>")
+    out = ("<h2>Verified against the official TraCSS test set</h2><div class='card'>"
+           "<p>The Office of Space Commerce and The Aerospace Corporation publish a conjunction-assessment test "
+           "set (CC0, March 2026): a week of ephemerides for the whole catalogue (1&ndash;8 January 2025, opening with "
+           "the G4 storm of 1 January) and the answer key produced by Aerospace's validated CSieve tool. We run our "
+           "engines against it.</p>")
+    if rows:
+        out += ("<h3>Collision probability, Mahalanobis distance and dilution</h3><p class='muted'>Recomputed for every "
+                "answer-key conjunction from the key's own states and covariances.</p>"
+                "<table><tr><th>Answer key</th><th>Conjunctions</th><th>Pc within 1%</th><th>Same risk category</th>"
+                "<th>Mahalanobis within 1%</th><th>Same dilution flag</th></tr>" + "".join(rows) + "</table>")
+    if scr:
+        full = scr.get("window", ["", ""])
+        lab = "full week" if str(full[1]).startswith("2025-01-08") else f"trial window {full[0]} to {full[1]}"
+        srows = []
+        for sel, sl in (("blind", "Latest public element set before the week"), ("matched", "Element set identified from the key")):
+            for cfg, cl in (("spherical", "10 km sphere"), ("sfsh", "Handbook volumes")):
+                r = scr.get(sel, {}).get(cfg)
+                if not r or r.get("recall") is None:
+                    continue
+                dq = r.get("abs_dTCA_s_quantiles", {})
+                mq = r.get("abs_dmiss_m_quantiles", {})
+                srows.append(f"<tr><td>{sl}</td><td>{cl}</td><td>{r['key_events']:,}</td><td>{100 * r['recall']:.2f}%</td>"
+                             f"<td>{100 * r['precision']:.2f}%</td><td>{dq.get('0.5', float('nan')):.3f} s</td>"
+                             f"<td>{mq.get('0.5', float('nan')):.0f} m</td></tr>")
+        if srows:
+            out += (f"<h3>Screening ({lab}, catalogue objects)</h3><p class='muted'>Our SGP4 screening of public element "
+                    "sets against the answer-key events between tracked catalogue objects. Recall = share of key events we "
+                    "find; precision = share of our events in the key; times and miss distances are medians over matched "
+                    "events. The key was built from ephemerides, not directly from element sets, so part of the remaining "
+                    "difference comes from the input data rather than the algorithm.</p>"
+                    "<table><tr><th>Element sets</th><th>Volume</th><th>Key events</th><th>Recall</th><th>Precision</th>"
+                    "<th>Median |&Delta;TCA|</th><th>Median |&Delta;miss|</th></tr>" + "".join(srows) + "</table>")
+    return out + "</div>"
 
 
 if __name__ == "__main__":
