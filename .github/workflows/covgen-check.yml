@@ -1,0 +1,52 @@
+name: covgen-check
+
+# Phase B: does the industry-standard public-data covariance (COVGEN, as carried in the TraCSS IV&V
+# answer key) contain real errors during the G4 storm week of January 2025? Truth = the next
+# independent Space-Track element set. Element sets stay on the runner; only derived results are
+# committed (store/ivv/covgen_*).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: covgen-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt astropy
+      - name: Download answer key (release ivv-data)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/ivv
+          gh release download ivv-data -R "$GITHUB_REPOSITORY" -D /tmp/ivv -p "IVV_Releasable_Dataset_Spherical_DefaultHBR.csv.gz"
+      - name: Check COVGEN during the storm week
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+          COVGEN_WORK: /tmp/covgen
+        run: python scripts/covgen_check.py /tmp/ivv/IVV_Releasable_Dataset_Spherical_DefaultHBR.csv.gz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: covgen-check-results
+          path: store/ivv/covgen_*
+      - name: Commit derived results
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/ivv/covgen_*
+          git diff --cached --quiet && exit 0
+          git commit -m "COVGEN storm-week check"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
