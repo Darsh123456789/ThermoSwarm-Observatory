@@ -47,7 +47,16 @@ On top of that density layer, **Sentinel** works on the whole public catalogue (
     clustering of several impacts into a hidden debris population.
 11. **Speaks the standard**: the riskiest approaches as CCSDS Conjunction Data Messages.
 12. **Is checked against the official TraCSS test set** (The Aerospace Corporation's CSieve answer
-    keys, CC0) – see below.
+    keys, CC0) – see below – and, every day, against CelesTrak SOCRATES and the Space Force's public
+    CDMs (agreement published in the feed and in `store/sentinel_benchmark.csv`).
+
+Verified so far (all retrospective, not pre-registered):
+
+| Check | Result |
+| --- | --- |
+| Pc vs the official answer key, 1,196,925 conjunctions | within 1% for 99.99%; risk category 100% |
+| Screening from the official ephemerides (spherical) | recall 99.72%, precision 99.79%; median TCA difference 0.009 ms |
+| Storm-time uncertainty, January 2025 storm week (Kp 8), 90% bound | radial 89.1%, along-track 87.1%, cross-track 79.5% (IV&V COVGEN: 81.3 / 65.7 / 90.0); storm rule fitted only on later storms |
 
 A 3D map (`docs/globe.html`) shows the catalogue live, each close approach with its avoidance
 options, every alert, and a replay of the official test week of January 2025 under the G4 storm.
