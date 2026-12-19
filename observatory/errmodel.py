@@ -47,7 +47,9 @@ def measure(els, storm_windows=None, every=3, max_pairs=400_000, seed=0):
     from sgp4.api import Satrec, WGS72
     rng = np.random.default_rng(seed)
     rows = []
-    for norad, g in els.sort_values(["norad", "jd"]).groupby("norad"):
+    groups = list(els.sort_values(["norad", "jd"]).groupby("norad"))
+    order = rng.permutation(len(groups))          # random object order: the max_pairs cut-off must not
+    for norad, g in (groups[q] for q in order):   # favour low (old) catalogue numbers
         jd = g.jd.to_numpy()
         if len(jd) < 4:
             continue
@@ -199,5 +201,11 @@ class ErrorModel:
 
     @classmethod
     def load(cls, path=None):
-        path = path or (C.STORE / "errmodel.json")
+        """Default: the storm study's standard model, fitted on a stratified sample of the whole LEO
+        catalogue (store/storm/standard_errmodel.json); the storm rule multiplies this model. Falls
+        back to the older store/errmodel.json, whose sample was cut off in catalogue-number order and
+        therefore under-represents objects launched in recent years."""
+        if path is None:
+            std = C.STORE / "storm" / "standard_errmodel.json"
+            path = std if std.exists() else C.STORE / "errmodel.json"
         return cls.from_json(path.read_text()) if path.exists() else cls()

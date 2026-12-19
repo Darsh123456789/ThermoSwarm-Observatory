@@ -151,9 +151,11 @@ def main():
         log("Kp download failed:", ex)
     rule_path = C.STORE / "storm" / "storm_rule.json"
     rule = StormRule.from_json(rule_path.read_text()) if rule_path.exists() else None
-    em = ErrorModel.load()
+    em = ErrorModel.load(C.STORE / "errmodel.json")
     k_rule = np.array([rule.factor(kp_max, a, l) if rule else np.ones(3) for a, l in zip(d.alt, d.lead)])
     s_em = np.array([em.sigmas(a, l, "storm") for a, l in zip(d.alt, d.lead)])
+    # what the daily system now does: the stratified standard model times the storm rule
+    s_sr = ErrorModel.load().sigmas_vec(d.alt.to_numpy(), d.lead.to_numpy(), "quiet") * k_rule
 
     def cov(mask, scale=None, sig_override=None):
         g = d[mask]
@@ -179,6 +181,7 @@ def main():
         covgen_mahalanobis_coverage_90_3d=round(float(np.mean(d.m2 <= 6.2514)), 4),
         with_storm_rule_coverage_90=cov(allm, scale=k_rule),
         thermoswarm_error_model_coverage_90=cov(allm, sig_override=s_em),
+        thermoswarm_standard_x_storm_rule_coverage_90=cov(allm, sig_override=s_sr),
         median_abs_error_km={nm: round(float(d[f"d{nm}"].abs().median()), 4) for nm in "RTN"},
         median_covgen_sigma_km={nm: round(float(d[f"s{nm}"].median()), 4) for nm in "RTN"},
         by_altitude=[], by_day=[])
@@ -186,12 +189,14 @@ def main():
         m = (d.alt >= lo) & (d.alt < hi)
         if m.sum() >= 50:
             res["by_altitude"].append(dict(band=f"{lo}-{hi} km", n=int(m.sum()), covgen=cov(m), factor_needed=need(m),
-                                           with_storm_rule=cov(m, scale=k_rule), thermoswarm_model=cov(m, sig_override=s_em)))
+                                           with_storm_rule=cov(m, scale=k_rule), thermoswarm_model=cov(m, sig_override=s_em),
+                                           thermoswarm_standard_x_storm_rule=cov(m, sig_override=s_sr)))
     for lo in range(0, 7):
         m = (d.day >= lo) & (d.day < lo + 1)
         if m.sum() >= 50:
             res["by_day"].append(dict(day=f"{lo}-{lo + 1}", n=int(m.sum()), covgen=cov(m), factor_needed=need(m),
-                                      with_storm_rule=cov(m, scale=k_rule), thermoswarm_model=cov(m, sig_override=s_em)))
+                                      with_storm_rule=cov(m, scale=k_rule), thermoswarm_model=cov(m, sig_override=s_em),
+                                           thermoswarm_standard_x_storm_rule=cov(m, sig_override=s_sr)))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(res, indent=1, default=float))
     d.drop(columns=["rt", "r", "v", "C"]).to_csv(C.STORE / "ivv" / "covgen_storm_samples.csv.gz", index=False,

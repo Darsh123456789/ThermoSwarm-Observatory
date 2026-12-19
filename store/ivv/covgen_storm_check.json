@@ -64,6 +64,11 @@
     "R": 0.7619,
     "T": 0.9199,
     "N": 0.8519
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.9918,
+    "T": 0.9874,
+    "N": 0.9803
    }
   },
   {
@@ -88,6 +93,11 @@
     "R": 0.6693,
     "T": 0.7174,
     "N": 0.4309
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.9852,
+    "T": 0.9875,
+    "N": 0.9679
    }
   },
   {
@@ -112,6 +122,11 @@
     "R": 0.7732,
     "T": 0.7883,
     "N": 0.7636
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.9683,
+    "T": 0.9687,
+    "N": 0.9446
    }
   },
   {
@@ -136,6 +151,11 @@
     "R": 0.7308,
     "T": 0.7386,
     "N": 0.5266
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.8156,
+    "T": 0.8261,
+    "N": 0.7174
    }
   },
   {
@@ -160,6 +180,11 @@
     "R": 0.9599,
     "T": 0.9884,
     "N": 0.7864
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.8649,
+    "T": 0.8181,
+    "N": 0.7275
    }
   },
   {
@@ -184,6 +209,11 @@
     "R": 0.9528,
     "T": 0.9879,
     "N": 0.8252
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.882,
+    "T": 0.8256,
+    "N": 0.7116
    }
   }
  ],
@@ -210,6 +240,11 @@
     "R": 0.7096,
     "T": 0.7492,
     "N": 0.6705
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.8385,
+    "T": 0.8335,
+    "N": 0.7639
    }
   },
   {
@@ -234,6 +269,11 @@
     "R": 0.787,
     "T": 0.8097,
     "N": 0.6679
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.8732,
+    "T": 0.8373,
+    "N": 0.7709
    }
   },
   {
@@ -258,6 +298,11 @@
     "R": 0.8415,
     "T": 0.8614,
     "N": 0.6911
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.8858,
+    "T": 0.8642,
+    "N": 0.7894
    }
   },
   {
@@ -282,6 +327,11 @@
     "R": 0.8691,
     "T": 0.8868,
     "N": 0.7074
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.8996,
+    "T": 0.8806,
+    "N": 0.8083
    }
   },
   {
@@ -306,6 +356,11 @@
     "R": 0.878,
     "T": 0.9008,
     "N": 0.7123
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.9026,
+    "T": 0.8859,
+    "N": 0.8003
    }
   },
   {
@@ -330,6 +385,11 @@
     "R": 0.8715,
     "T": 0.896,
     "N": 0.7227
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.9117,
+    "T": 0.8893,
+    "N": 0.8097
    }
   },
   {
@@ -354,7 +414,18 @@
     "R": 0.8599,
     "T": 0.8959,
     "N": 0.7102
+   },
+   "thermoswarm_standard_x_storm_rule": {
+    "R": 0.9069,
+    "T": 0.8885,
+    "N": 0.8056
    }
   }
- ]
+ ],
+ "thermoswarm_standard_x_storm_rule_coverage_90": {
+  "R": 0.8911,
+  "T": 0.8709,
+  "N": 0.7945
+ },
+ "note_standard_x_storm_rule": "Added afterwards from the committed samples: the stratified standard error model (storm study) times the storm rule at the week's Kp, i.e. what the daily system applies. Neither was fitted on this week."
 }
