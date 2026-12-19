@@ -73,24 +73,49 @@ def _kv(seg):
     return out
 
 
-def parse_ocm_fast(text):
-    """Same result as parse_ocm, for large files: only the META, TRAJ and OD blocks are read, and the
-    trajectory table is parsed by pandas' C reader (covariance blocks are skipped)."""
+def _traj_blocks(text):
+    out, pos = [], 0
+    while True:
+        a = text.find("TRAJ_START", pos)
+        if a < 0:
+            return out
+        b = text.find("TRAJ_STOP", a)
+        b = b if b >= 0 else len(text)
+        out.append(text[a + 10:b])
+        pos = b + 9
+
+
+def _segment(traj):
     import io
-    meta = _kv(_block(text, "META"))
-    traj = _block(text, "TRAJ")
-    od = _kv(_block(text, "OD"))
-    if "OD_EPOCH" in od:
-        meta["OD_EPOCH"] = od["OD_EPOCH"]
     lines = traj.splitlines()
-    head = [l for l in lines if "=" in l]
-    meta.update(_kv("\n".join(head)))
+    meta = _kv("\n".join(l for l in lines if "=" in l))
     data = "\n".join(l for l in lines if l.strip() and "=" not in l and not l.lstrip().startswith("COMMENT"))
     if not data:
         return meta, np.array([], "datetime64[ns]"), np.zeros((0, 6))
     df = pd.read_csv(io.StringIO(data), sep=r"\s+", header=None, usecols=range(7), engine="c")
     t = pd.to_datetime(df[0], format="ISO8601").to_numpy("datetime64[ns]")
     return meta, t, df.iloc[:, 1:7].to_numpy(float)
+
+
+def parse_ocm_segments(text):
+    """META/OD keywords and every trajectory block of an OCM as a separate segment
+    [(segment meta, times, states)]. Manoeuvring ephemerides split the trajectory at each burn into
+    blocks with their own useable spans; the covariance blocks are skipped."""
+    meta = _kv(_block(text, "META"))
+    od = _kv(_block(text, "OD"))
+    if "OD_EPOCH" in od:
+        meta["OD_EPOCH"] = od["OD_EPOCH"]
+    return meta, [_segment(b) for b in _traj_blocks(text)]
+
+
+def parse_ocm_fast(text):
+    """Same result as parse_ocm for a single-block OCM (first trajectory block)."""
+    meta, segs = parse_ocm_segments(text)
+    if not segs:
+        return meta, np.array([], "datetime64[ns]"), np.zeros((0, 6))
+    m, t, x = segs[0]
+    meta = dict(meta, **m)
+    return meta, t, x
 
 
 def _ts(s):
@@ -157,6 +182,28 @@ class GridStore:
                                  name=meta.get("OBJECT_NAME", ""), od_epoch=meta.get("OD_EPOCH") or meta.get("OD_OD_EPOCH"),
                                  useable=[meta.get("USEABLE_START_TIME"), meta.get("USEABLE_STOP_TIME")],
                                  frame=meta.get("TRAJ_REF_FRAME"), valid_steps=int(np.isfinite(g[:, 0]).sum())))
+        return k
+
+    def add_segments(self, meta, segments, file):
+        """Several trajectory blocks of one ephemeris: each resampled within its own useable span;
+        where spans overlap (a burn), the later block takes over from its start."""
+        k = len(self.objects)
+        if k >= self.n_max:
+            raise RuntimeError("grid store full")
+        g = np.full((self.n_steps, 6), np.nan)
+        spans = []
+        for m, t, x in segments:
+            if len(t) < 2:
+                continue
+            lo, hi = _ts(m.get("USEABLE_START_TIME")) or t.min(), _ts(m.get("USEABLE_STOP_TIME")) or t.max()
+            gs = resample(t, x, self.grid_s, self.t_ref, lo, hi)
+            ok = np.isfinite(gs[:, 0])
+            g[ok] = gs[ok]
+            spans.append([str(lo), str(hi)])
+        self.data[k] = g.astype(np.float32)
+        self.objects.append(dict(k=k, file=file, designator=str(meta.get("OBJECT_DESIGNATOR", "")).strip(),
+                                 name=meta.get("OBJECT_NAME", ""), od_epoch=meta.get("OD_EPOCH"),
+                                 useable=spans, segments=len(spans), valid_steps=int(np.isfinite(g[:, 0]).sum())))
         return k
 
     def close(self):

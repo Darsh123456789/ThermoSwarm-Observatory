@@ -414,3 +414,36 @@ def test_ephemeris_grid_screening_matches_element_set_screening(tmp_path):
     assert len(m) == len(s) == len(gs_)
     assert (m.tca_s - m.tca_g).abs().max() < pd.Timedelta("20ms")
     assert (m.miss_km_s - m.miss_km_g).abs().max() < 0.005            # 5 m (float32 grid + interpolation)
+
+
+def test_slow_pair_minima_suppressed():
+    from observatory.screening import suppress_slow
+    t0 = pd.Timestamp("2025-01-03")
+    rows = [dict(i=1, j=2, tca=t0 + pd.Timedelta(minutes=m), miss_km=0.02 + 0.001 * abs(m - 4), vrel_kms=3e-5)
+            for m in range(0, 12)]
+    rows += [dict(i=1, j=2, tca=t0 + pd.Timedelta(minutes=95), miss_km=0.03, vrel_kms=3e-5),
+             dict(i=3, j=4, tca=t0, miss_km=1.0, vrel_kms=14.0), dict(i=3, j=4, tca=t0 + pd.Timedelta(minutes=5), miss_km=1.2, vrel_kms=14.0)]
+    d = pd.DataFrame(rows)
+    d["_t"] = (d.tca - pd.Timestamp("2000-01-01")).dt.total_seconds()
+    k = suppress_slow(d)
+    assert len(k[(k.i == 1)]) == 2 and k[(k.i == 1)].miss_km.min() == 0.02 and len(k[k.i == 3]) == 2
+
+
+def test_multi_segment_ocm(tmp_path):
+    from observatory.ephem import GridStore, parse_ocm_segments
+    t1 = pd.date_range("2025-01-01T12:00", periods=60, freq="60s")
+    t2 = pd.date_range("2025-01-01T12:30", periods=60, freq="60s")
+    x1 = np.c_[np.linspace(7000, 7001, 60)[:, None] * np.ones((1, 3)), np.ones((60, 3))]
+    x2 = x1 + 5.0
+    def blk(t, x, lo, hi):
+        rows = [f"{a:%Y-%m-%dT%H:%M:%S} " + " ".join(map(str, r)) for a, r in zip(t, x)]
+        return "\n".join(["TRAJ_START", "TRAJ_REF_FRAME = EME2000", "USEABLE_START_TIME = " + lo,
+                          "USEABLE_STOP_TIME = " + hi] + rows + ["TRAJ_STOP", ""])
+    text = ("META_START\nOBJECT_DESIGNATOR = 90011\nMETA_STOP\n" + blk(t1, x1, "2025-01-01T12:00:00", "2025-01-01T12:30:00")
+            + blk(t2, x2, "2025-01-01T12:30:00", "2025-01-01T13:29:00"))
+    meta, segs = parse_ocm_segments(text)
+    assert meta["OBJECT_DESIGNATOR"] == "90011" and len(segs) == 2
+    st = GridStore(tmp_path / "g", pd.Timestamp("2025-01-01T12:00"), 60.0, 100, 2)
+    k = st.add_segments(meta, segs, "90011.ocm")
+    g = np.asarray(st.data[k])
+    assert np.isfinite(g[85, 0]) and abs(g[45, 0] - (x2[15, 0])) < 1e-3     # second block used after 12:30

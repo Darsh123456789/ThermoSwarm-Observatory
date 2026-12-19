@@ -26,7 +26,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from observatory import screening                                    # noqa: E402
-from observatory.ephem import GridStore, parse_ocm_fast               # noqa: E402
+from observatory.ephem import GridStore, parse_ocm_segments           # noqa: E402
 
 WIN0 = pd.Timestamp("2025-01-01T12:00:00")
 WIN1 = pd.Timestamp("2025-01-08T12:00:00")
@@ -66,16 +66,19 @@ def convert(grid_dir, n_max=27500):
             if not m.isfile() or not m.name.endswith(".ocm"):
                 continue
             text = tf.extractfile(m).read().decode("utf-8", "replace")
-            meta, t, x = parse_ocm_fast(text)
+            meta, segs = parse_ocm_segments(text)
             n += 1
-            if len(t) < 2:
+            if not any(len(t) >= 2 for _, t, _ in segs):
                 skipped["empty"] += 1
                 continue
             od = meta.get("OD_EPOCH")
             if od and pd.Timestamp(od) <= WIN0 - pd.Timedelta("14D"):
                 skipped["od_epoch_too_old"] += 1
                 continue
-            k = store.add(meta, t, x, m.name)
+            k = store.add_segments(meta, segs, m.name)
+            if len(segs) > 1:
+                skipped.setdefault("multi_segment_files", 0)
+                skipped["multi_segment_files"] += 1
             store.objects[k]["cls"] = cls_of(meta.get("OBJECT_DESIGNATOR", ""), m.name)
             if store.objects[k]["valid_steps"] == 0:
                 skipped["no_overlap"] += 1
@@ -90,10 +93,11 @@ def convert(grid_dir, n_max=27500):
 def compare(ours, key, cfg, classes, tol_s=60.0):
     """Match our events to answer-key events (all object classes), by unordered pair + file names."""
     k = key.copy()
-    k["t"] = pd.to_datetime(k.epoch).astype("int64") / 1e9
+    T0 = pd.Timestamp("2025-01-01")                     # unit-safe seconds (keys parse as us, ours as ns)
+    k["t"] = (pd.to_datetime(k.epoch) - T0).dt.total_seconds()
     o = ours.copy()
     o = o[o.in_sphere] if cfg == "spherical" else o[o.met1 | o.met2]
-    o["t"] = o.tca.astype("int64") / 1e9
+    o["t"] = (pd.to_datetime(o.tca) - T0).dt.total_seconds()
     # the spherical key lists both orderings; compare unordered pairs of files
     for df, a, b in ((k, "obj1_filename", "obj2_filename"), (o, "file_i", "file_j")):
         fa = df[a].astype(str).str.split("/").str[-1]

@@ -43,8 +43,9 @@ class SpaceTrack:
             time.sleep(wait)
         self.times.append(time.time())
 
-    def query(self, path, max_tries=8):
-        """GET a basicspacedata path; returns a list of records (possibly empty)."""
+    def query(self, path, max_tries=8, key="NORAD_CAT_ID"):
+        """GET a basicspacedata path; returns a list of records (possibly empty). `key` is a field every
+        genuine record carries (error replies from Space-Track do not)."""
         for attempt in range(max_tries):
             self._pace()
             try:
@@ -64,7 +65,7 @@ class SpaceTrack:
                 data = r.json()
             except ValueError:
                 data = None
-            if isinstance(data, list) and all(isinstance(x, dict) and "NORAD_CAT_ID" in x for x in data):
+            if isinstance(data, list) and all(isinstance(x, dict) and key in x for x in data):
                 return data
             log("error reply from Space-Track:", str(data)[:200] if data is not None else r.text[:200])
             time.sleep(min(120 * (attempt + 1), 900))

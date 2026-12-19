@@ -305,14 +305,44 @@ def screen(cat, start, hours=72.0, dt_s=DT_S, d_km=D_SCREEN_KM, chunk=120, progr
     out = pd.DataFrame(rows)
     if len(out):
         # the same minimum found from two neighbouring steps: keep one
-        out["_t"] = out.tca.astype("int64")
+        out["_t"] = (pd.to_datetime(out.tca) - pd.Timestamp("2000-01-01")).dt.total_seconds()   # unit-safe s
         out = out.sort_values(["i", "j", "_t"])
         dup = (out.i.values[1:] == out.i.values[:-1]) & (out.j.values[1:] == out.j.values[:-1]) & \
-              (np.diff(out._t.values) < 1e9)
-        out = out[np.r_[True, ~dup]].drop(columns="_t").sort_values("miss_km").reset_index(drop=True)
+              (np.diff(out._t.values) < 1.0)
+        out = out[np.r_[True, ~dup]]
+        out = suppress_slow(out).drop(columns="_t").sort_values("miss_km").reset_index(drop=True)
     out.attrs["coorbiting"] = [dict(i=int(c.norad[a]), j=int(c.norad[b]), min_km=d)
                                for (a, b), d in sorted(slow.items(), key=lambda x: x[1])]
     return out, n
+
+
+SLOW_KMS = 0.01          # 10 m/s
+SLOW_WINDOW_S = 1200.0   # 20 min
+
+
+def suppress_slow(out):
+    """Pairs drifting past each other at < 10 m/s have broad, shallow range minima on which numerical
+    noise creates many spurious local minima. For such pairs keep only the deepest minimum within any
+    20-minute window (true minima of slow relative motion are about half an orbit apart). Objects with
+    identical trajectories (docked modules such as ISS/Nauka) are not conjunctions and are dropped."""
+    if out.empty or "vrel_kms" not in out:
+        return out
+    slow = out.vrel_kms.to_numpy() < SLOW_KMS
+    if not slow.any():
+        return out
+    o = out.reset_index(drop=True)
+    keep = ~((o.miss_km.to_numpy() < 1e-3) & (o.vrel_kms.to_numpy() < 1e-6))   # attached (docked) objects
+    slow &= keep
+    idx = np.where(slow)[0]
+    for (i, j), g in o.iloc[idx].groupby(["i", "j"]):
+        g = g.sort_values("miss_km")
+        taken = []
+        for k, t in zip(g.index, g._t.to_numpy()):
+            if any(abs(t - u) < SLOW_WINDOW_S for u in taken):
+                keep[k] = False
+            else:
+                taken.append(t)
+    return o[keep]
 
 
 def _swap(ev):
