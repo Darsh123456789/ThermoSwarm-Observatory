@@ -447,3 +447,14 @@ def test_multi_segment_ocm(tmp_path):
     k = st.add_segments(meta, segs, "90011.ocm")
     g = np.asarray(st.data[k])
     assert np.isfinite(g[85, 0]) and abs(g[45, 0] - (x2[15, 0])) < 1e-3     # second block used after 12:30
+
+
+def test_benchmark_compare():
+    from observatory.benchmark import compare
+    t0 = pd.Timestamp("2026-12-20")
+    ref = pd.DataFrame(dict(a=[5, 7, 9], b=[6, 8, 10], tca=[t0 + pd.Timedelta(hours=h) for h in (1, 2, 3)],
+                            miss_km=[0.5, 1.0, 4.0], pc=[1e-4, 1e-6, np.nan]))
+    ours = pd.DataFrame(dict(i=[6, 7], j=[5, 8], tca=[t0 + pd.Timedelta(hours=1, seconds=2), t0 + pd.Timedelta(hours=2, seconds=90)],
+                             miss_km=[0.52, 1.0], pc_nominal=[2e-4, 1e-6]))
+    r = compare(ours, ref, t0, t0 + pd.Timedelta(hours=24))
+    assert r["reference_events"] == 3 and r["matched"] == 1 and abs(r["log10_pc_ratio_ours_over_ref"]["median"] - 0.301) < 1e-3

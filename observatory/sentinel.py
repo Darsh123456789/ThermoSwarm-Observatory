@@ -232,8 +232,15 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
                   riskier=int(ev.escalated.sum()) if len(ev) else 0,
                   diluted=int(ev.diluted.sum()) if len(ev) else 0,
                   covariance_diluted=int(ev.covariance_diluted.sum()) if len(ev) and "covariance_diluted" in ev else 0)
+    # ---- independent check against CelesTrak SOCRATES and Space Force cdm_public (derived statistics only)
+    try:
+        from .benchmark import daily as bench_daily
+        benchmark = bench_daily(ev, now, hours, C.STORE / "sentinel_benchmark.csv")
+    except Exception as ex:
+        benchmark = dict(error=str(ex)[:200])
+    log["benchmark"] = {k: (v.get("recall") if isinstance(v, dict) else None) for k, v in benchmark.items()}
     out = dict(generated=str(now)[:19], horizon_h=hours, source=source, regime=regime, counts=counts,
-               storm_watch=storm_watch,
+               storm_watch=storm_watch, benchmark=benchmark,
                events=events, coorbiting=ev.attrs.get("coorbiting", [])[:100] if len(ev) else [],
                plans=plans, alerts=alerts, log=log,
                notes=["Pc uses an empirical element-set error model calibrated on a year of public element sets "

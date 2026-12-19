@@ -331,6 +331,16 @@ def sentinel_html():
                      "<table><tr><th>Altitude</th><th>1 day</th><th>2 days</th><th>3 days</th></tr>" + trs + "</table>"
                      + ("<h3>Approaches most affected</h3><table><tr><th>Objects</th><th>TCA (UTC)</th><th>Pc quiet &rarr; storm</th>"
                         "<th>Change</th><th>Prepare burn</th></tr>" + sens + "</table>" if sens else "") + "</div>")
+        bm = f.get("benchmark") or {}
+        bl = []
+        for k, lab in (("socrates", "CelesTrak SOCRATES"), ("cdm_public", "Space Force public CDMs")):
+            v = bm.get(k) or {}
+            if v.get("reference_events"):
+                bl.append(f"{lab}: {v['matched']:,} of {v['reference_events']:,} of their approaches found "
+                          f"({100 * v['recall']:.1f}%), median TCA difference {v.get('abs_dTCA_s', {}).get('0.5', 0):.2f} s")
+        if bl:
+            body += ("<p class='muted'><b>Independent check today</b> (same window, same 5 km threshold): "
+                     + "; ".join(bl) + ".</p>")
         plans = {(p["i"], p["j"], p["tca"]): p for p in f.get("plans", [])}
         rows = []
         for e in f.get("events", [])[:10]:
