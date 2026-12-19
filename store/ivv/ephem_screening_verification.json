@@ -11,95 +11,116 @@
   "skipped": {
    "od_epoch_too_old": 17,
    "empty": 0,
-   "no_overlap": 0
+   "no_overlap": 0,
+   "multi_segment_files": 29
   },
-  "seconds": 869
+  "seconds": 920
  },
- "screen_seconds": 2885,
- "events": 1118551,
+ "screen_seconds": 2384,
+ "events": 1117726,
  "grid_dt_s": 60.0,
  "step_s": 10.0,
  "spherical": {
   "config": "spherical",
   "key_events": 913330,
-  "our_events": 912699,
-  "matched": 0,
-  "recall": 0.0,
-  "precision": 0.0,
-  "abs_dTCA_ms_quantiles": {},
-  "abs_dmiss_m_quantiles": {},
+  "our_events": 911775,
+  "matched": 911077,
+  "recall": 0.9975332026759222,
+  "precision": 0.9992344602560939,
+  "abs_dTCA_ms_quantiles": {
+   "0.5": 0.009,
+   "0.9": 0.04,
+   "0.99": 0.736,
+   "0.999": 497.593
+  },
+  "abs_dmiss_m_quantiles": {
+   "0.5": 0.133,
+   "0.9": 0.392,
+   "0.99": 1.282,
+   "0.999": 8.665
+  },
   "by_class": {
    "osiris_rex": {
     "key_events": 8,
     "our_events": 8,
-    "recall": 0.0,
-    "precision": 0.0
+    "recall": 1.0,
+    "precision": 1.0
    },
    "maneuver": {
     "key_events": 3991,
-    "our_events": 1685,
-    "recall": 0.0,
-    "precision": 0.0
+    "our_events": 2039,
+    "recall": 0.5068905036331747,
+    "precision": 0.9921530161844041
    },
    "historical_cdm": {
     "key_events": 11112,
-    "our_events": 12449,
-    "recall": 0.0,
-    "precision": 0.0
+    "our_events": 11340,
+    "recall": 0.9925305975521959,
+    "precision": 0.9725749559082892
    },
    "fictitious": {
     "key_events": 148,
     "our_events": 148,
-    "recall": 0.0,
-    "precision": 0.0
+    "recall": 1.0,
+    "precision": 1.0
    },
    "tle": {
     "key_events": 898071,
-    "our_events": 898409,
-    "recall": 0.0,
-    "precision": 0.0
+    "our_events": 898240,
+    "recall": 0.9997750734630113,
+    "precision": 0.999586970074813
    }
   }
  },
  "sfsh": {
   "config": "sfsh",
   "key_events": 283595,
-  "our_events": 283540,
-  "matched": 0,
-  "recall": 0.0,
-  "precision": 0.0,
-  "abs_dTCA_ms_quantiles": {},
-  "abs_dmiss_m_quantiles": {},
+  "our_events": 282426,
+  "matched": 281489,
+  "recall": 0.9925739170295668,
+  "precision": 0.9966823167838655,
+  "abs_dTCA_ms_quantiles": {
+   "0.5": 0.015,
+   "0.9": 0.099,
+   "0.99": 2.079,
+   "0.999": 6461.563
+  },
+  "abs_dmiss_m_quantiles": {
+   "0.5": 0.086,
+   "0.9": 0.31,
+   "0.99": 5.928,
+   "0.999": 17.343
+  },
   "by_class": {
    "osiris_rex": {
     "key_events": 11,
     "our_events": 11,
-    "recall": 0.0,
-    "precision": 0.0
+    "recall": 1.0,
+    "precision": 1.0
    },
    "maneuver": {
     "key_events": 2174,
-    "our_events": 795,
-    "recall": 0.0,
-    "precision": 0.0
+    "our_events": 972,
+    "recall": 0.4438822447102116,
+    "precision": 0.992798353909465
    },
    "historical_cdm": {
     "key_events": 3512,
-    "our_events": 4968,
-    "recall": 0.0,
-    "precision": 0.0
+    "our_events": 3835,
+    "recall": 0.9527334851936219,
+    "precision": 0.872490221642764
    },
    "fictitious": {
     "key_events": 281,
     "our_events": 280,
-    "recall": 0.0,
-    "precision": 0.0
+    "recall": 0.99644128113879,
+    "precision": 1.0
    },
    "tle": {
     "key_events": 277617,
-    "our_events": 277486,
-    "recall": 0.0,
-    "precision": 0.0
+    "our_events": 277328,
+    "recall": 0.9973704780326853,
+    "precision": 0.9984098251889459
    }
   }
  }
