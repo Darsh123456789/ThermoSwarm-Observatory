@@ -1,0 +1,134 @@
+"""Phase 5: physics-based, per-object position uncertainty.
+
+The daily system so far widens every object's uncertainty by one empirical storm factor. Here the
+uncertainty is built from its causes, for each object separately:
+
+1. **Orbit-fit uncertainty.** The covariance of the fitted state and drag coefficient (Predictor
+   orbit fit) is mapped forward with a finite-difference state-transition matrix.
+2. **Atmosphere uncertainty.** An ensemble of plausible density histories is flown with the object's
+   own drag coefficient. Each member multiplies density by exp(sigma(t) z(t)), where sigma(t) comes
+   from the AI density model's conformal interval along the object's path (wide in storms, narrow in
+   quiet time, different at each altitude and local time) and z(t) is a correlated random process
+   (Ornstein-Uhlenbeck, correlation time tau). A high-drag object at low altitude in a storm gets a
+   large along-track spread; a dense object at 800 km barely any.
+3. **Model error floor.** Whatever the physics omits (tesseral gravity, attitude-dependent drag,
+   element-set biases) is an additive variance per component and lead time, calibrated on precise
+   orbits outside the period being tested.
+
+Everything is returned in the radial / along-track / cross-track frame of the nominal prediction.
+"""
+import numpy as np
+
+from . import predictor as P
+
+Z90 = 1.6448536
+
+
+def ou_paths(n_members, n_grid, dt_s, tau_s, rng):
+    """Standard-normal Ornstein-Uhlenbeck paths (stationary), shape (n_members, n_grid)."""
+    phi = np.exp(-dt_s / tau_s)
+    z = np.empty((n_members, n_grid))
+    z[:, 0] = rng.standard_normal(n_members)
+    eps = rng.standard_normal((n_members, n_grid)) * np.sqrt(1 - phi ** 2)
+    for k in range(1, n_grid):
+        z[:, k] = phi * z[:, k - 1] + eps[:, k]
+    return z
+
+
+def _rtn_cov(dpos, basis):
+    """dpos (m, q, 3) deviations; basis (q, 3, 3) -> (q, 3) variances in R, T, N."""
+    d = np.einsum("qij,mqj->mqi", basis, dpos)
+    return (d ** 2).mean(axis=0)
+
+
+def uncertainty(fit, t_query_s, sigma_ln=None, mult_nominal=None, n_ens=24, tau_h=8.0, seed=0, h=5.0):
+    """Standard deviations (q, 3) in R, T, N (km) of the prediction at t_query_s (s from the fit
+    epoch, increasing, >= 0), split by cause: returns dict(od=..., density=..., total_no_floor=...).
+
+    sigma_ln: density log-uncertainty on the fit environment grid (array) or scalar; None -> 0.25.
+    mult_nominal: the nominal density multiplier row used for the fit and prediction (or None)."""
+    env = fit.env
+    tq = np.asarray(t_query_s, float)
+    t_end = tq[-1] + 120.0
+    n_grid = len(env.t)
+    nom = np.ones(n_grid) if mult_nominal is None else np.asarray(mult_nominal, float).ravel()
+    # nominal and orbit-fit STM (finite differences in state and ln B)
+    scale = np.r_[np.full(3, 0.05), np.full(3, 5e-5), 0.02]
+    p = np.r_[fit.y0, np.log(fit.B)]
+    Pm = np.repeat(p[None], 8, axis=0)
+    for j in range(7):
+        Pm[j + 1, j] += scale[j]
+    tt, st = P.propagate(env, Pm[:, :6], t_end, np.exp(Pm[:, 6]), fit.cram, nom[None], h, 60.0)
+    pos = P.hermite(tt, st, tq)                                       # (q, 8, 3)
+    vel_i = np.clip(np.searchsorted(tt, tq), 0, len(tt) - 1)
+    v_nom = st[vel_i, 0, 3:]
+    rh, th, nh = P.rtn(pos[:, 0], v_nom)
+    basis = np.stack([rh, th, nh], axis=1)                            # (q, 3, 3)
+    Phi = (pos[:, 1:] - pos[:, :1]) / scale[None, :, None]            # (q, 7, 3)
+    C = fit.cov if np.all(np.isfinite(fit.cov)) else np.diag(np.r_[np.full(3, 0.1), np.full(3, 1e-4), 0.3] ** 2)
+    G = np.einsum("qij,qkj->qik", basis, Phi)                         # (q, 3, 7) in RTN
+    cov_od = np.einsum("qik,kl,qjl->qij", G, C, G)
+    var_od = np.maximum(np.einsum("qii->qi", cov_od), 0)
+    # atmosphere ensemble
+    rng = np.random.default_rng(seed)
+    sig = np.full(n_grid, 0.25) if sigma_ln is None else np.broadcast_to(np.asarray(sigma_ln, float), (n_grid,))
+    z = ou_paths(n_ens, n_grid, P.GRID_S, tau_h * 3600.0, rng)
+    t_grid = env.t
+    future = (t_grid >= 0).astype(float)                              # the fit has absorbed the past
+    M = nom[None] * np.exp(sig[None] * z * future[None])
+    ys = np.repeat(fit.y0[None], n_ens, axis=0)
+    tt2, st2 = P.propagate(env, ys, t_end, fit.B, fit.cram, M, h, 60.0)
+    pe = P.hermite(tt2, st2, tq)                                      # (q, m, 3)
+    var_rho = _rtn_cov(np.transpose(pe - pos[:, :1], (1, 0, 2)), basis)
+    return dict(od=np.sqrt(var_od), density=np.sqrt(var_rho), total_no_floor=np.sqrt(var_od + var_rho),
+                nominal=pos[:, 0])
+
+
+class Floor:
+    """Additive model-error variance per component as a function of lead time (days):
+    var = (a + b * lead)^2, fitted so the 90% bounds hold on calibration data."""
+
+    def __init__(self, coef=None, scale=None):
+        self.coef = coef or {"R": (0.05, 0.02), "T": (0.2, 0.2), "N": (0.08, 0.01)}
+        self.scale = scale or {"R": 1.0, "T": 1.0, "N": 1.0}
+
+    def sigma(self, sig_phys, lead_days):
+        out = np.empty_like(sig_phys)
+        for c, comp in enumerate("RTN"):
+            a, b = self.coef[comp]
+            out[:, c] = self.scale[comp] * np.sqrt(sig_phys[:, c] ** 2 + (a + b * lead_days) ** 2)
+        return out
+
+    @classmethod
+    def fit(cls, err, sig_phys, lead_days, target=0.90):
+        """err, sig_phys: (n, 3). Grid search of (a, b) per component minimising the mean bound width
+        subject to coverage >= target in every lead bin."""
+        bins = np.digitize(lead_days, [0.5, 1, 2, 3, 5])
+        coef, scale = {}, {}
+        for c, comp in enumerate("RTN"):
+            e, s = np.abs(err[:, c]), sig_phys[:, c]
+            best = None
+            for a in np.geomspace(0.005, 3.0, 25):
+                for b in np.r_[0, np.geomspace(0.001, 5.0, 25)]:
+                    sg = np.sqrt(s ** 2 + (a + b * lead_days) ** 2)
+                    inside = e <= Z90 * sg
+                    ok = all(inside[bins == k].mean() >= target for k in np.unique(bins))
+                    if ok:
+                        w = np.mean(sg)
+                        if best is None or w < best[0]:
+                            best = (w, a, b)
+            if best is None:
+                best = (None, 3.0, 5.0)
+            coef[comp] = (float(best[1]), float(best[2]))
+            scale[comp] = 1.0
+        return cls(coef, scale)
+
+    def to_json(self):
+        import json
+        return json.dumps(dict(coef=self.coef, scale=self.scale), indent=1)
+
+    @classmethod
+    def from_json(cls, s):
+        import json
+        d = json.loads(s)
+        return cls({k: tuple(v) for k, v in d["coef"].items()}, d["scale"])

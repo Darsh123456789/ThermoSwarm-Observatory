@@ -425,10 +425,10 @@ def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=
 def drivers_persistence(drivers_full, jd0):
     """Space-weather drivers as known at jd0, held constant afterwards (an honest no-forecast case)."""
     from .drivers import Drivers
-    t = (jd0 - 2440587.5) * 86400
-    three = drivers_full.three[drivers_full.three.index.astype("int64") / 1e9 <= t].copy()
-    daily = drivers_full.daily[drivers_full.daily.index.astype("int64") / 1e9 <= t].copy()
     import pandas as pd
+    t = pd.Timestamp((jd0 - 2440587.5) * 86400, unit="s")
+    three = drivers_full.three[drivers_full.three.index <= t].copy()          # 3-h value known at t
+    daily = drivers_full.daily[drivers_full.daily.index < t.floor("D")].copy()  # daily values of past days
     fut3 = pd.date_range(three.index[-1] + pd.Timedelta("3h"), periods=8 * 12, freq="3h")
     three = pd.concat([three, pd.DataFrame({c: three[c].iloc[-1] for c in three.columns}, index=fut3)])
     futd = pd.date_range(daily.index[-1] + pd.Timedelta("1D"), periods=12, freq="1D")

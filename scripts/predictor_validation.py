@@ -1,0 +1,216 @@
+"""Score the ThermoSwarm Predictor against precise orbits, beside SGP4.
+
+For every element set of the truth satellites inside each window, the Predictor fits the satellite's
+orbit and drag coefficient to the element sets of the previous SPAN days (only what was public at that
+moment) and predicts 7 days ahead. SGP4 from the same latest element set is the baseline. Both are
+compared with the precise orbit in TEME, in radial / along-track / cross-track components.
+
+Variants
+  sgp4          the standard: SGP4 from the latest element set
+  pred_obs      Predictor, NRLMSIS 2.1 with the space weather that actually happened (hindcast:
+                the best a perfect space-weather forecast could do)
+  pred_persist  Predictor, space weather held at its value at prediction time (no forecast; honest)
+  pred_ml       Predictor with the AI density correction (median), persistence drivers   [if a model exists]
+
+Input: $DATA (the release 'predictor-data'). Output: $OUT/predictor_errors.parquet and
+$OUT/predictor_validation.json.
+"""
+import json
+import os
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from observatory import predictor as P                                   # noqa: E402
+from observatory.drivers import Drivers, parse_gfz                       # noqa: E402
+
+SPAN = float(os.environ.get("SPAN_DAYS", "3"))
+STEP_MIN = 30
+PHYSCOV = os.environ.get("PHYSCOV", "1") == "1"
+LEAD_EDGES = [0, 0.5, 1, 2, 3, 5, 7.01]
+WINDOWS = None
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def load_drivers(data):
+    three, daily = parse_gfz((Path(data) / "gfz_kp_ap_f107.txt").read_text())
+    return Drivers(three, daily)
+
+
+def truth_arrays(tr):
+    t = pd.DatetimeIndex(tr.t)
+    jd = t.to_julian_date().to_numpy()
+    return jd, tr[["rx", "ry", "rz"]].to_numpy(float), tr[["vx", "vy", "vz"]].to_numpy(float)
+
+
+def errors_at(jd_q, r_pred, jd_t, r_t, v_t):
+    """RTN errors of predicted positions at jd_q (truth sampled at the same times)."""
+    rh, th, nh = P.rtn(r_t, v_t)
+    d = r_pred - r_t
+    return (np.einsum("ij,ij->i", d, rh), np.einsum("ij,ij->i", d, th), np.einsum("ij,ij->i", d, nh))
+
+
+def ml_multiplier(model, env, drivers):
+    """AI density correction exp(median ln(rho/rho_MSIS)) along the environment grid."""
+    from observatory.density_ml import features
+    jd = env.jd0 + env.t / 86400.0
+    t = pd.to_datetime((jd - 2440587.5) * 86400, unit="s")
+    unix = (jd - 2440587.5) * 86400
+    f107, f107a, aps = drivers(unix)
+    three = drivers.three
+    kp = three.kp.reindex(t.floor("3h"), method="ffill").to_numpy()
+    kpmax = three.kp.rolling(8, min_periods=1).max().reindex(t.floor("3h"), method="ffill").to_numpy()
+    ap24 = three.ap.rolling(8, min_periods=1).mean().reindex(t.floor("3h"), method="ffill").to_numpy()
+    lst = (env.lon / 15.0 + ((jd - 0.5) % 1.0) * 24) % 24
+    df = pd.DataFrame(dict(t=t, lat_gd=env.lat, alt_km=env.alt, lst_h=lst, f107=f107, f107a=f107a,
+                           kp=kp, kp_max24=kpmax, ap24=ap24))
+    med, lo, hi = model.predict(features(df, three))
+    return np.exp(med), lo, hi
+
+
+def run_one(args):
+    """All element sets of one satellite in one window."""
+    k, win, sat, tles, truth, data, ml_dir = args
+    drv = load_drivers(data)
+    model = None
+    if ml_dir and Path(ml_dir).exists():
+        from observatory.density_ml import DensityModel
+        model = DensityModel.load(ml_dir)
+    jd_t, r_t, v_t = truth_arrays(truth)
+    a, b = pd.Timestamp(win[1]), pd.Timestamp(win[2]) + pd.Timedelta("1D")
+    tl = tles.sort_values("epoch").reset_index(drop=True)
+    from sgp4.api import Satrec
+    rows = []
+    for i, e in tl.iterrows():
+        if not (a <= e.epoch < b):
+            continue
+        hist = tl[(tl.epoch <= e.epoch) & (tl.epoch >= e.epoch - pd.Timedelta(days=SPAN))]
+        if len(hist) < 3:
+            continue
+        lines = list(zip(hist.TLE_LINE1, hist.TLE_LINE2))
+        s = Satrec.twoline2rv(e.TLE_LINE1, e.TLE_LINE2)
+        jd0 = s.jdsatepoch + s.jdsatepochF
+        m = (jd_t >= jd0) & (jd_t <= jd0 + 7.0)
+        sel = np.where(m)[0]
+        if len(sel) < 10:
+            continue
+        step = max(1, int(round(STEP_MIN * 60 / max(1.0, np.median(np.diff(jd_t[sel])) * 86400))))
+        sel = sel[::step]
+        jq = jd_t[sel]
+        out = dict(sgp4=None)
+        unc = None
+        err, rp, _ = s.sgp4_array(np.floor(jq), jq - np.floor(jq))
+        rp[err != 0] = np.nan
+        out["sgp4"] = rp
+        try:
+            for name, dr in (("pred_obs", drv), ("pred_persist", P.drivers_persistence(drv, jd0))):
+                fit = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05)
+                tt, st = fit.predict((jq[-1] - jd0) * 86400 + 120)
+                out[name] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
+                if name == "pred_obs":
+                    fit_info = dict(B=fit.B, rms=fit.rms, n_obs=fit.n_obs, n_sets=fit.n_sets)
+                if name == "pred_persist":
+                    final_fit, mult, sig_ln = fit, None, None
+                    if model is not None:
+                        mult, lo, hi = ml_multiplier(model, fit.env, dr)
+                        sig_ln = (hi - lo) / (2 * 1.6448536)
+                        fit_ml = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05, mult_fit=mult[None])
+                        tt, st = fit_ml.predict((jq[-1] - jd0) * 86400 + 120, mult=mult[None])
+                        out["pred_ml"] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
+                        final_fit = fit_ml
+                    if PHYSCOV:
+                        from observatory.physcov import uncertainty
+                        u = uncertainty(final_fit, (jq - jd0) * 86400, sigma_ln=sig_ln,
+                                        mult_nominal=None if mult is None else mult, n_ens=16)
+                        unc = u
+        except Exception as ex:                                          # noqa: BLE001
+            log(sat, e.epoch, "fit failed:", str(ex)[:120])
+            continue
+        final_variant = "pred_ml" if "pred_ml" in out else "pred_persist"
+        for name, rp in out.items():
+            dR, dT, dN = errors_at(jq, rp, jd_t[sel], r_t[sel], v_t[sel])
+            d = pd.DataFrame(dict(sat=sat, window=win[0], kind=win[3], variant=name,
+                                  epoch_jd=jd0, lead_days=jq - jd0, dR=dR, dT=dT, dN=dN,
+                                  alt_km=np.linalg.norm(r_t[sel], axis=1) - P.RE, **fit_info))
+            if unc is not None and name == final_variant:
+                for c, comp in enumerate("RTN"):
+                    d[f"s_od_{comp}"] = unc["od"][:, c]
+                    d[f"s_rho_{comp}"] = unc["density"][:, c]
+            rows.append(d)
+    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
+
+
+def summarise(E):
+    E = E.dropna(subset=["dT"])
+    E["lead_bin"] = pd.cut(E.lead_days, LEAD_EDGES, labels=[f"{a}-{b:g} d" for a, b in zip(LEAD_EDGES[:-1], LEAD_EDGES[1:])])
+    E["pos3d"] = np.sqrt(E.dR ** 2 + E.dT ** 2 + E.dN ** 2)
+
+    def tab(g):
+        return pd.Series(dict(n=len(g), med_3d_km=g.pos3d.median(), p90_3d_km=g.pos3d.quantile(0.9),
+                              med_absT_km=g.dT.abs().median(), med_absR_km=g.dR.abs().median(),
+                              med_absN_km=g.dN.abs().median()))
+
+    out = dict(variants=sorted(E.variant.unique()), samples=int(len(E)), element_sets=int(E.epoch_jd.nunique()))
+    out["by_lead"] = E.groupby(["variant", "lead_bin"], observed=True).apply(tab, include_groups=False).round(4).reset_index().to_dict("records")
+    out["by_window"] = E.groupby(["variant", "window"], observed=True).apply(tab, include_groups=False).round(4).reset_index().to_dict("records")
+    out["by_satellite"] = E.groupby(["variant", "sat"], observed=True).apply(tab, include_groups=False).round(4).reset_index().to_dict("records")
+    out["by_kind"] = E.groupby(["variant", "kind"], observed=True).apply(tab, include_groups=False).round(4).reset_index().to_dict("records")
+    # paired comparison with SGP4 at the same element set and time
+    piv = E.pivot_table(index=["sat", "epoch_jd", "lead_days"], columns="variant", values="pos3d")
+    if "sgp4" in piv:
+        pc = {}
+        for v in piv.columns:
+            if v == "sgp4":
+                continue
+            ok = piv[[v, "sgp4"]].dropna()
+            pc[v] = dict(n=int(len(ok)), share_better_than_sgp4=float((ok[v] < ok.sgp4).mean()),
+                         median_ratio_to_sgp4=float((ok[v] / ok.sgp4).median()))
+        out["paired_vs_sgp4"] = pc
+    return out
+
+
+def main():
+    global WINDOWS
+    data = os.environ.get("DATA", "/tmp/predictor_data")
+    out = Path(os.environ.get("OUT", ROOT / "store" / "predictor"))
+    out.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from truth_validation import WINDOWS as W
+    WINDOWS = W
+    ml_dir = os.environ.get("ML_MODEL", str(ROOT / "models" / "density"))
+    only = os.environ.get("ONLY_WINDOWS")
+    jobs = []
+    for k in range(len(WINDOWS)):
+        if only and str(k) not in only.split(","):
+            continue
+        tp, rp = Path(data) / f"w{k}_tles.parquet", Path(data) / f"w{k}_truth.parquet"
+        if not (tp.exists() and rp.exists()):
+            continue
+        tles, truth = pd.read_parquet(tp), pd.read_parquet(rp)
+        tles["epoch"] = pd.to_datetime(tles.epoch)
+        for norad, g in truth.groupby("norad"):
+            tl = tles[tles.norad == norad]
+            if len(tl) >= 3:
+                jobs.append((k, WINDOWS[k], g.sat.iloc[0], tl, g.reset_index(drop=True), data, ml_dir))
+    log("jobs", len(jobs))
+    with ProcessPoolExecutor(int(os.environ.get("WORKERS", os.cpu_count() or 2))) as ex:
+        parts = [p for p in ex.map(run_one, jobs) if len(p)]
+    E = pd.concat(parts, ignore_index=True)
+    E.astype({c: "float32" for c in ("lead_days", "dR", "dT", "dN", "alt_km")}).to_parquet(out / "predictor_errors.parquet", index=False)
+    res = summarise(E)
+    res["span_days"] = SPAN
+    (out / "predictor_validation.json").write_text(json.dumps(res, indent=1, default=float))
+    log(json.dumps(res.get("paired_vs_sgp4", {}), indent=1))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

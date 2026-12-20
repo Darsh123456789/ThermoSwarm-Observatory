@@ -1,0 +1,45 @@
+name: predictor-validation
+
+# Scores the ThermoSwarm Predictor (and its physics-based uncertainty) against precise orbits,
+# beside SGP4. Uses the private release 'predictor-data'; commits statistics to store/predictor/.
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: "comma-separated window indices (empty = all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Download data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/predictor_data
+          gh release download predictor-data -R "$GITHUB_REPOSITORY" -D /tmp/predictor_data
+      - name: Validate
+        env:
+          DATA: /tmp/predictor_data
+          ONLY_WINDOWS: ${{ github.event.inputs.windows }}
+          WORKERS: "4"
+        run: python scripts/predictor_validation.py
+      - name: Commit
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/predictor
+          git diff --cached --quiet && exit 0
+          git commit -m "Predictor validation against precise orbits"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
