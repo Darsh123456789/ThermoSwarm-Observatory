@@ -458,3 +458,12 @@ def test_benchmark_compare():
                              miss_km=[0.52, 1.0], pc_nominal=[2e-4, 1e-6]))
     r = compare(ours, ref, t0, t0 + pd.Timedelta(hours=24))
     assert r["reference_events"] == 3 and r["matched"] == 1 and abs(r["log10_pc_ratio_ours_over_ref"]["median"] - 0.301) < 1e-3
+
+
+def test_candidate_files_kept_apart():
+    from observatory.screening import suppress_slow
+    t0 = pd.Timestamp("2025-01-02")
+    d = pd.DataFrame([dict(i=43476, j=57426, file_i=f"43476_candidate{k:02d}.ocm", file_j="57426.ocm", tca=t0,
+                           miss_km=7.18, vrel_kms=0.005) for k in (2, 3, 4)])
+    d["_t"] = (d.tca - pd.Timestamp("2000-01-01")).dt.total_seconds()
+    assert len(suppress_slow(d)) == 3

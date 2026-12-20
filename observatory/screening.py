@@ -306,8 +306,11 @@ def screen(cat, start, hours=72.0, dt_s=DT_S, d_km=D_SCREEN_KM, chunk=120, progr
     if len(out):
         # the same minimum found from two neighbouring steps: keep one
         out["_t"] = (pd.to_datetime(out.tca) - pd.Timestamp("2000-01-01")).dt.total_seconds()   # unit-safe s
-        out = out.sort_values(["i", "j", "_t"])
-        dup = (out.i.values[1:] == out.i.values[:-1]) & (out.j.values[1:] == out.j.values[:-1]) & \
+        # a pair is identified by its ephemeris files when screening ephemerides: several candidate
+        # manoeuvre plans of one satellite share its catalogue number but are separate objects
+        ki, kj = ("file_i", "file_j") if "file_i" in out else ("i", "j")
+        out = out.sort_values([ki, kj, "_t"])
+        dup = (out[ki].values[1:] == out[ki].values[:-1]) & (out[kj].values[1:] == out[kj].values[:-1]) & \
               (np.diff(out._t.values) < 1.0)
         out = out[np.r_[True, ~dup]]
         out = suppress_slow(out).drop(columns="_t").sort_values("miss_km").reset_index(drop=True)
@@ -334,7 +337,8 @@ def suppress_slow(out):
     keep = ~((o.miss_km.to_numpy() < 1e-3) & (o.vrel_kms.to_numpy() < 1e-6))   # attached (docked) objects
     slow &= keep
     idx = np.where(slow)[0]
-    for (i, j), g in o.iloc[idx].groupby(["i", "j"]):
+    keys = ["file_i", "file_j"] if "file_i" in o else ["i", "j"]
+    for _, g in o.iloc[idx].groupby(keys):
         g = g.sort_values("miss_km")
         taken = []
         for k, t in zip(g.index, g._t.to_numpy()):
