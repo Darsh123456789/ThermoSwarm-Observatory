@@ -66,6 +66,11 @@ def _ml_mult(model, env, drivers):
     return np.exp(med), (hi - lo) / (2 * 1.6448536)
 
 
+def _init_worker(fc):
+    global _FCST
+    _FCST = fc
+
+
 def fit_object(args):
     """Fit one object and return its record and its physics sigmas at the requested times."""
     norad, lines, jd_now, t_query_jd = args[:4]
@@ -136,7 +141,11 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     from concurrent.futures import wait, FIRST_COMPLETED
     t_end = time.time() + BUDGET_S
     done_pairs = []
-    ex = ProcessPoolExecutor(n_jobs or max(1, min(4, os.cpu_count() or 1)))
+    # 'spawn', not fork: the parent may already run OpenMP threads (xgboost), and a forked child that
+    # uses OpenMP again can deadlock
+    import multiprocessing as mp
+    ex = ProcessPoolExecutor(n_jobs or max(1, min(4, os.cpu_count() or 1)), mp_context=mp.get_context("spawn"),
+                             initializer=_init_worker, initargs=(_FCST,))
     futs = {ex.submit(fit_object, j + (t_end - 60,)): j for j in jobs}
     pending = set(futs)
     while pending and time.time() < t_end:
@@ -161,7 +170,7 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
 
     def lookup(n, t):
         if n not in sig:
-            return None, None
+            return None, None, None
         tq, s, p, lead = sig[n]
         k = int(np.argmin(np.abs(tq - t)))
         return (s[k], p[k], lead[k]) if abs(tq[k] - t) < 1e-6 and np.isfinite(s[k]).all() else (None, None, None)
