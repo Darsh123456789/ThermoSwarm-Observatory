@@ -45,10 +45,8 @@ def parse(text, issued):
     m = re.search(r"Kp index breakdown\s+([A-Z][a-z]{2})\s+(\d{1,2})-([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{4})", text)
     if not m:
         return []
-    y = int(m.group(5))
-    d0 = pd.Timestamp(year=y, month=MON[m.group(1)], day=int(m.group(2)))
-    if d0 < issued.normalize() - pd.Timedelta("2D"):           # year rollover (Dec 31 - Jan 2)
-        d0 = pd.Timestamp(year=y - 1, month=MON[m.group(1)], day=int(m.group(2)))
+    y = int(m.group(5))                                        # the year belongs to the last day
+    d0 = pd.Timestamp(year=y, month=MON[m.group(3)], day=int(m.group(4))) - pd.Timedelta("2D")
     rows = []
     for line in text[m.end():].splitlines():
         r = re.match(r"\s*(\d{2})-(\d{2})UT\s+(.*)", line)
