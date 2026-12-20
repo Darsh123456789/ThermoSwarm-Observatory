@@ -1,0 +1,3 @@
+day,reference,reference_events,matched,recall,dTCA_s_median,dmiss_km_median,error
+2026-12-20,socrates,73240,31147,0.4253,0.154,0.279,
+2026-12-20,cdm_public,132,94,0.7121,0.055,0.453,
