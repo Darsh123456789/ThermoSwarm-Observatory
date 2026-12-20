@@ -1,0 +1,235 @@
+"""Daily physics layer: Predictor fits, physics-based collision risk and the course-deviation monitor.
+
+For the objects in today's riskiest close approaches (and a watch list), every run:
+
+1. fits each object's orbit and drag coefficient to its element sets of the last 3 days, with the AI
+   density correction along its path and the day's space weather;
+2. computes its physics-based position uncertainty at each of its approach times (orbit fit + an
+   ensemble of plausible atmospheres from the AI model's intervals + the calibrated model-error
+   term, store/predictor/floor.json) and recomputes the collision probability with it (pc_phys);
+3. stores the fits (store/predictor/fits/<day>.parquet, private) so that tomorrow's run can test
+   whether each object stayed on its predicted course, and runs that test on yesterday's fits:
+   deviations get a cause (atmosphere, impulse, drag change, operator-plan departure, unexplained).
+"""
+import json
+import os
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+import pandas as pd
+
+from . import config as C
+from . import predictor as P
+
+FITS = C.STORE / "predictor" / "fits"
+MAX_OBJECTS = int(os.environ.get("PHYS_MAX_OBJECTS", "200"))
+SPAN_D = 3.0
+HORIZON_D = 3.3
+
+
+def _drivers():
+    from .drivers import Drivers
+    three = pd.read_csv(C.STORE / "drivers_3h.csv", index_col=0, parse_dates=True)
+    daily = pd.read_csv(C.STORE / "drivers_daily.csv", index_col=0, parse_dates=True)
+    if "f107a" in daily:
+        daily["f107a"] = daily.f107a.fillna(daily.f107.rolling(81, min_periods=1, center=True).mean())
+    return Drivers(three, daily)
+
+
+def _model():
+    from .density_ml import DensityModel
+    d = C.ROOT / "models" / "density"
+    return DensityModel.load(d) if (d / "meta.json").exists() else None
+
+
+def _floor():
+    from .physcov import Floor
+    f = C.STORE / "predictor" / "floor.json"
+    return Floor.from_json(f.read_text()) if f.exists() else Floor()
+
+
+def _ml_mult(model, env, drivers):
+    from .density_ml import features
+    jd = env.jd0 + env.t / 86400.0
+    t = pd.to_datetime((jd - 2440587.5) * 86400, unit="s")
+    f107, f107a, _ = drivers((jd - 2440587.5) * 86400)
+    th = drivers.three
+    idx = t.floor("3h")
+    df = pd.DataFrame(dict(t=t, lat_gd=env.lat, alt_km=env.alt, lst_h=(env.lon / 15.0 + ((jd - 0.5) % 1.0) * 24) % 24,
+                           f107=f107, f107a=f107a,
+                           kp=th.kp.reindex(idx, method="ffill").to_numpy(),
+                           kp_max24=th.kp.rolling(8, min_periods=1).max().reindex(idx, method="ffill").to_numpy(),
+                           ap24=th.ap.rolling(8, min_periods=1).mean().reindex(idx, method="ffill").to_numpy()))
+    med, lo, hi = model.predict(features(df, th))
+    return np.exp(med), (hi - lo) / (2 * 1.6448536)
+
+
+def fit_object(args):
+    """Fit one object and return its record and its physics sigmas at the requested times."""
+    norad, lines, jd_now, t_query_jd = args
+    from .physcov import uncertainty
+    drv = P.drivers_persistence(_drivers(), jd_now)
+    model = _model()
+    floor = _floor()
+    bp, bs = P.b_prior(norad)
+    try:
+        fit0 = P.fit_orbit(lines, drv, span_days=SPAN_D, horizon_days=HORIZON_D, B_prior=bp,
+                           B_prior_sig=bs or 1.0)
+        mult, sig = (None, None)
+        fit = fit0
+        if model is not None:
+            mult, sig = _ml_mult(model, fit0.env, drv)
+            fit = P.fit_orbit(lines, drv, span_days=SPAN_D, horizon_days=HORIZON_D, mult_fit=mult[None],
+                              B_prior=bp, B_prior_sig=bs or 1.0)
+    except Exception as ex:                                              # noqa: BLE001
+        return dict(norad=norad, error=str(ex)[:160]), None
+    tq = (np.asarray(t_query_jd, float) - fit.jd0) * 86400.0
+    keep = (tq > 0) & (tq < (HORIZON_D - 0.05) * 86400)
+    sig_q = np.full((len(tq), 3), np.nan)
+    pos_q = np.full((len(tq), 3), np.nan)
+    if keep.any():
+        order = np.argsort(tq[keep])
+        u = uncertainty(fit, tq[keep][order], sigma_ln=sig, mult_nominal=mult, n_ens=12)
+        s = floor.sigma(u["total_no_floor"], tq[keep][order] / 86400.0)
+        inv = np.empty_like(order)
+        inv[order] = np.arange(len(order))
+        sig_q[keep] = s[inv]
+        pos_q[keep] = u["nominal"][inv]
+    rec = dict(norad=int(norad), jd0=float(fit.jd0), B=float(fit.B), rms=float(fit.rms), n_sets=int(fit.n_sets),
+               y0=[float(x) for x in fit.y0], cov=[float(x) for x in np.ravel(fit.cov)],
+               ml=model is not None, b_prior=bp)
+    return rec, (sig_q, pos_q)
+
+
+def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
+    """Physics-based Pc for the riskiest events. Returns (events with new columns, fits DataFrame, log)."""
+    from .collision import Conjunction
+    from .screening import hbr_m
+    log = {}
+    if ev is None or not len(ev):
+        return ev, pd.DataFrame(), log
+    jd_now = pd.Timestamp(now).to_julian_date()
+    rank = ev.sort_values("pc_max", ascending=False)
+    objs = []
+    for e in rank.itertuples():
+        for n in (int(e.i), int(e.j)):
+            if n not in objs:
+                objs.append(n)
+        if len(objs) >= max_objects:
+            break
+    sel = ev[ev.i.isin(objs) & ev.j.isin(objs)].copy()
+    tca_jd = pd.to_datetime(sel.tca).map(lambda t: t.to_julian_date()).to_numpy()
+    h = hist[hist.norad.isin(objs) & (hist.jd >= jd_now - SPAN_D - 0.5) & (hist.jd <= jd_now + 0.01)]
+    jobs = []
+    for n, g in h.groupby("norad"):
+        g = g.sort_values("jd")
+        if len(g) < 2:
+            continue
+        lines = list(zip(g.l1, g.l2))
+        tq = np.r_[tca_jd[sel.i.to_numpy() == n], tca_jd[sel.j.to_numpy() == n]]
+        jobs.append((int(n), lines, jd_now, tq))
+    with ProcessPoolExecutor(n_jobs or max(1, min(4, os.cpu_count() or 1))) as ex:
+        out = list(ex.map(fit_object, jobs))
+    recs, sig = [], {}
+    for (n, _, _, tq), (rec, res) in zip(jobs, out):
+        recs.append(rec)
+        if res is not None:
+            sig[n] = (tq, res[0], res[1])
+    fits = pd.DataFrame(recs)
+    n_err = int(fits["error"].notna().sum()) if "error" in fits else 0
+    log.update(objects=len(jobs), fitted=len(fits) - n_err, failed=n_err)
+
+    def lookup(n, t):
+        if n not in sig:
+            return None, None
+        tq, s, p = sig[n]
+        k = int(np.argmin(np.abs(tq - t)))
+        return (s[k], p[k]) if abs(tq[k] - t) < 1e-6 and np.isfinite(s[k]).all() else (None, None)
+
+    pc_phys, sT1, sT2, miss_pred = [], [], [], []
+    for e, t in zip(sel.itertuples(), tca_jd):
+        s1, p1 = lookup(int(e.i), t)
+        s2, p2 = lookup(int(e.j), t)
+        if s1 is None or s2 is None:
+            pc_phys.append(np.nan), sT1.append(np.nan), sT2.append(np.nan), miss_pred.append(np.nan)
+            continue
+        c1 = np.diag((s1 * 1e3) ** 2)
+        c2 = np.diag((s2 * 1e3) ** 2)
+        r1, v1, r2, v2 = (np.array(x, float) * 1e3 for x in (e.r1, e.v1, e.r2, e.v2))
+        conj = Conjunction(r1, v1, c1, r2, v2, c2, hbr_m(e.rcs_i, e.rcs_j, e.i, e.j), lead_h=e.lead_h)
+        pc_phys.append(float(conj.pc()))
+        sT1.append(float(s1[1]))
+        sT2.append(float(s2[1]))
+        miss_pred.append(float(np.linalg.norm(p1 - p2)))
+    sel["pc_phys"], sel["sigT_phys_i_km"], sel["sigT_phys_j_km"], sel["miss_predictor_km"] = pc_phys, sT1, sT2, miss_pred
+    ev = ev.merge(sel[["i", "j", "tca", "pc_phys", "sigT_phys_i_km", "sigT_phys_j_km", "miss_predictor_km"]],
+                  on=["i", "j", "tca"], how="left")
+    log["events_with_pc_phys"] = int(np.isfinite(sel.pc_phys).sum())
+    return ev, fits, log
+
+
+def save_fits(fits, now):
+    FITS.mkdir(parents=True, exist_ok=True)
+    if len(fits):
+        fits.to_parquet(FITS / f"{pd.Timestamp(now).date()}.parquet", index=False)
+    for f in sorted(FITS.glob("*.parquet"))[:-14]:                    # keep two weeks
+        f.unlink()
+
+
+def deviation_monitor(hist, now, max_age_d=2.5):
+    """Test yesterday's (or the latest earlier) fits against the element sets that arrived since."""
+    from .deviation import attribute, deviation_test, residuals
+    from .physcov import uncertainty
+    files = sorted(f for f in FITS.glob("*.parquet") if f.stem < str(pd.Timestamp(now).date()))
+    if not files:
+        return [], dict(note="no earlier fits")
+    prev = pd.read_parquet(files[-1])
+    if "error" in prev:
+        prev = prev[prev.error.isna()]
+    drv_full = _drivers()
+    model = _model()
+    floor = _floor()
+    alerts, tested = [], 0
+    rows_band = []
+    for r in prev.itertuples():
+        new = hist[(hist.norad == r.norad) & (hist.jd > r.jd0) & (hist.jd <= r.jd0 + max_age_d)]
+        if not len(new):
+            continue
+        h = hist[(hist.norad == r.norad) & (hist.jd <= r.jd0 + 1e-6)].sort_values("jd")
+        if not len(h):
+            continue
+        from sgp4.api import Satrec
+        ref = Satrec.twoline2rv(h.l1.iloc[-1], h.l2.iloc[-1])
+        drv = P.drivers_persistence(drv_full, r.jd0)
+        env = P.Environment(r.jd0, -600, (max_age_d + 0.2) * 86400, ref, drv)
+        mult, sig = (_ml_mult(model, env, drv) if (model is not None and r.ml) else (None, None))
+        fit = P.OrbitFit(r.jd0, np.array(r.y0), r.B, np.array(r.cov).reshape(7, 7), r.rms, env, 0, r.n_sets, 0.0)
+        tq = np.linspace(600, max_age_d * 86400, 25)
+        u = uncertainty(fit, tq, sigma_ln=sig, mult_nominal=mult, n_ens=12)
+        s = floor.sigma(u["total_no_floor"], tq / 86400)
+
+        class _F:
+            pass
+        f2 = _F()
+        f2.jd0, f2.env = fit.jd0, env
+        f2.predict = lambda t_end, fit=fit, mult=mult: fit.predict(t_end, mult=None if mult is None else mult[None])
+        res = residuals(f2, list(zip(new.l1, new.l2)),
+                        lambda t, tq=tq, s=s: np.vstack([np.interp(t, tq, s[:, c]) for c in range(3)]).T)
+        if not res:
+            continue
+        tested += 1
+        v = deviation_test(res)
+        alt = float(np.linalg.norm(r.y0[:3]) - P.RE)
+        rows_band.append(dict(alt_km=alt, day=0, dT_km=res[-1]["d_rtn_km"][1]))
+        if v["deviated"]:
+            alerts.append(dict(norad=int(r.norad), alt_km=round(alt, 1), **{k: v[k] for k in ("lead_d", "z_max", "chi2", "d_rtn_km")},
+                               sigma_T_km=float(res[0]["sigma_pred_km"][1])))
+    # attribute with the band's common along-track offset
+    from .deviation import band_offsets
+    bo = band_offsets(rows_band)
+    for a in alerts:
+        b = bo[(bo.band.apply(lambda x: x.left < a["alt_km"] <= x.right))] if len(bo) else bo
+        bd = float(b.median_dT_km.iloc[0]) if len(b) and b.n.iloc[0] >= 5 else None
+        bm = float(b.mad_dT_km.iloc[0]) if len(b) and b.n.iloc[0] >= 5 else None
+        a.update(attribute(dict(d_rtn_km=a["d_rtn_km"]), a["sigma_T_km"], bd, bm))
+    return alerts, dict(tested=tested, deviated=len(alerts), fits_from=files[-1].stem)

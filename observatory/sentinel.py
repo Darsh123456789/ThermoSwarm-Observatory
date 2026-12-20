@@ -190,10 +190,22 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
     log["alerts"] = {k: (len(v) if not isinstance(v, dict) else {kk: len(vv) for kk, vv in v.items()})
                      for k, v in alerts.items()}
 
+    # ---- physics layer: Predictor fits, physics-based Pc, course-deviation monitor
+    try:
+        from .predict_daily import deviation_monitor, physics_layer, save_fits
+        t1 = time.time()
+        alerts["deviations"], log["deviation_monitor"] = deviation_monitor(hist, now)
+        ev, fits, log["physics"] = physics_layer(ev, hist, now)
+        save_fits(fits, now)
+        log["physics_seconds"] = round(time.time() - t1, 1)
+    except Exception as ex:
+        log["physics_error"] = f"{type(ex).__name__}: {ex}"[:300]
+
     # ---- publish
     keep = ["i", "j", "name_i", "name_j", "type_i", "type_j", "tca", "miss_km", "vrel_kms", "dR_km", "dT_km",
             "dN_km", "alt_km", "hbr_m", "sigT1_km", "sigT2_km", "pc_nominal", "pc_storm", "pc_max",
-            "cat_nominal", "cat_storm", "cat_max", "escalated", "diluted", "covariance_diluted", "lead_h", "mahalanobis"]
+            "cat_nominal", "cat_storm", "cat_max", "escalated", "diluted", "covariance_diluted", "lead_h", "mahalanobis",
+            "pc_phys", "sigT_phys_i_km", "sigT_phys_j_km", "miss_predictor_km"]
     events = []
     if len(ev):
         top = ev.sort_values(["pc_max", "miss_km"], ascending=[False, True]).head(500)
