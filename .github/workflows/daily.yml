@@ -34,6 +34,13 @@ jobs:
           key: elements-${{ github.run_id }}
           restore-keys: elements-
 
+      - name: DISCOS object properties (Actions cache; not redistributable)
+        uses: actions/cache/restore@v4
+        with:
+          path: store/discos
+          key: discos-
+          restore-keys: discos-
+
       - name: Verify registry before running
         run: python -m observatory.pipeline --verify || [ ! -s registry/chain.jsonl ]
 

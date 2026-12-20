@@ -90,8 +90,13 @@ def run_one(args):
     tl = tles.sort_values("epoch").reset_index(drop=True)
     from sgp4.api import Satrec
     rows = []
+    every = int(os.environ.get("EVERY", "1"))
+    cnt = -1
     for i, e in tl.iterrows():
         if not (a <= e.epoch < b):
+            continue
+        cnt += 1
+        if cnt % every:
             continue
         hist = tl[(tl.epoch <= e.epoch) & (tl.epoch >= e.epoch - pd.Timedelta(days=SPAN))]
         if len(hist) < 3:
@@ -121,9 +126,11 @@ def run_one(args):
                 if name == "pred_persist":
                     final_fit, mult, sig_ln = fit, None, None
                     if model is not None:
-                        mult, lo, hi = ml_multiplier(model, fit.env, dr)
-                        sig_ln = (hi - lo) / (2 * 1.6448536)
-                        fit_ml = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05, mult_fit=mult[None])
+                        def fn(env, model=model, dr=dr):
+                            m_, lo_, hi_ = ml_multiplier(model, env, dr)
+                            return m_, (hi_ - lo_) / (2 * 1.6448536)
+                        fit_ml = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05, mult_fn=fn)
+                        mult, sig_ln = fit_ml.extra
                         tt, st = fit_ml.predict((jq[-1] - jd0) * 86400 + 120, mult=mult[None])
                         out["pred_ml"] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
                         final_fit = fit_ml

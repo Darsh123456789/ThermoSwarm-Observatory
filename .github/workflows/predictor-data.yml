@@ -1,7 +1,7 @@
 name: predictor-data
 
 # Truth-satellite element-set histories and precise orbits for the trajectory predictor, kept as
-# assets of the private release 'predictor-data' (private repository only).
+# entry of the Actions cache (never published: the element sets are Space-Track data).
 on:
   workflow_dispatch:
 
@@ -31,11 +31,7 @@ jobs:
           COPERNICUS_PASS: ${{ secrets.COPERNICUS_PASS }}
           OUT: /tmp/predictor_data
         run: python scripts/predictor_data.py
-      - name: Upload to release predictor-data
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view predictor-data -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create predictor-data -R "$GITHUB_REPOSITORY" --title "Predictor development data (private)" \
-              --notes "Truth-satellite element sets (Space-Track; not for redistribution) and precise orbits (ESA, Copernicus)."
-          gh release upload predictor-data /tmp/predictor_data/* -R "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/cache/save@v4
+        with:
+          path: /tmp/predictor_data
+          key: predictor-data-${{ github.run_id }}

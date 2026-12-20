@@ -1,7 +1,7 @@
 name: predictor-validation
 
 # Scores the ThermoSwarm Predictor (and its physics-based uncertainty) against precise orbits,
-# beside SGP4: one parallel job per window, then a merge. Uses the private release 'predictor-data'.
+# beside SGP4: one parallel job per window, then a merge. Uses the cached 'predictor-data' (Actions cache).
 on:
   workflow_dispatch:
 
@@ -22,12 +22,12 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
-      - name: Download data
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p /tmp/predictor_data
-          gh release download predictor-data -R "$GITHUB_REPOSITORY" -D /tmp/predictor_data
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/predictor_data
+          key: predictor-data-
+          restore-keys: predictor-data-
+          fail-on-cache-miss: true
       - name: Validate window
         env:
           DATA: /tmp/predictor_data

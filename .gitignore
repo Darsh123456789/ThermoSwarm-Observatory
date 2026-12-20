@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 map/
+
+# not redistributable (ESA DISCOS terms); restored from the Actions cache in workflows
+store/discos/
