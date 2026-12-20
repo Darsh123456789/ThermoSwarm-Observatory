@@ -14,30 +14,30 @@
    "no_overlap": 0,
    "multi_segment_files": 29
   },
-  "seconds": 920
+  "seconds": 952
  },
- "screen_seconds": 2384,
- "events": 1117726,
+ "screen_seconds": 3091,
+ "events": 1120799,
  "grid_dt_s": 60.0,
  "step_s": 10.0,
  "spherical": {
   "config": "spherical",
   "key_events": 913330,
-  "our_events": 911775,
-  "matched": 911077,
-  "recall": 0.9975332026759222,
-  "precision": 0.9992344602560939,
+  "our_events": 913783,
+  "matched": 913084,
+  "recall": 0.9997306559512991,
+  "precision": 0.9992350481460041,
   "abs_dTCA_ms_quantiles": {
    "0.5": 0.009,
-   "0.9": 0.04,
-   "0.99": 0.736,
-   "0.999": 497.593
+   "0.9": 0.041,
+   "0.99": 0.997,
+   "0.999": 494.983
   },
   "abs_dmiss_m_quantiles": {
    "0.5": 0.133,
-   "0.9": 0.392,
-   "0.99": 1.282,
-   "0.999": 8.665
+   "0.9": 0.394,
+   "0.99": 1.51,
+   "0.999": 11.406
   },
   "by_class": {
    "osiris_rex": {
@@ -48,9 +48,9 @@
    },
    "maneuver": {
     "key_events": 3991,
-    "our_events": 2039,
-    "recall": 0.5068905036331747,
-    "precision": 0.9921530161844041
+    "our_events": 4005,
+    "recall": 0.9992483086945627,
+    "precision": 0.9957553058676654
    },
    "historical_cdm": {
     "key_events": 11112,
@@ -66,30 +66,30 @@
    },
    "tle": {
     "key_events": 898071,
-    "our_events": 898240,
-    "recall": 0.9997750734630113,
-    "precision": 0.999586970074813
+    "our_events": 898282,
+    "recall": 0.9998218403667416,
+    "precision": 0.9995869893864064
    }
   }
  },
  "sfsh": {
   "config": "sfsh",
   "key_events": 283595,
-  "our_events": 282426,
-  "matched": 281489,
-  "recall": 0.9925739170295668,
-  "precision": 0.9966823167838655,
+  "our_events": 283636,
+  "matched": 282697,
+  "recall": 0.9968335125795589,
+  "precision": 0.9966894188325882,
   "abs_dTCA_ms_quantiles": {
    "0.5": 0.015,
-   "0.9": 0.099,
-   "0.99": 2.079,
-   "0.999": 6461.563
+   "0.9": 0.105,
+   "0.99": 2.37,
+   "0.999": 6446.623
   },
   "abs_dmiss_m_quantiles": {
    "0.5": 0.086,
-   "0.9": 0.31,
-   "0.99": 5.928,
-   "0.999": 17.343
+   "0.9": 0.319,
+   "0.99": 7.265,
+   "0.999": 22.455
   },
   "by_class": {
    "osiris_rex": {
@@ -100,9 +100,9 @@
    },
    "maneuver": {
     "key_events": 2174,
-    "our_events": 972,
-    "recall": 0.4438822447102116,
-    "precision": 0.992798353909465
+    "our_events": 2175,
+    "recall": 0.9963201471941122,
+    "precision": 0.9958620689655172
    },
    "historical_cdm": {
     "key_events": 3512,
@@ -118,9 +118,9 @@
    },
    "tle": {
     "key_events": 277617,
-    "our_events": 277328,
-    "recall": 0.9973704780326853,
-    "precision": 0.9984098251889459
+    "our_events": 277335,
+    "recall": 0.9973956926268924,
+    "precision": 0.9984098653253286
    }
   }
  }
