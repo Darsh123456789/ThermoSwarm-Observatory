@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: daily-run
@@ -54,6 +55,12 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Daily run $(date -u +%Y-%m-%d)"
           git push
+
+      - name: Private alert (issue in this private repository)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/daily_alerts.py
 
       # The whole-catalogue map file (TraCSS Open Data, CC0) changes completely every day, so it is
       # published on its own branch that is overwritten daily instead of growing main's history.
