@@ -126,24 +126,38 @@ def attribute(dev, sigma_T_km, band_dT_km=None, band_mad_km=None, impulse=None, 
     return dict(cause=cause, confidence=round(conf, 3), evidence=ev)
 
 
-def manoeuvres_in_truth(t_jd, r, v, min_da_m=5.0, window_min=95.0):
-    """Ground-truth manoeuvres from a precise orbit: jumps in the orbit-averaged semi-major axis larger
-    than min_da_m that drag cannot produce (drag only lowers a, and slowly). Returns list of
-    (jd, da_m). Used to score detection rate and latency."""
+def manoeuvres_in_truth(t_jd, r, v, min_da_m=100.0, n_orb=3):
+    """Ground-truth manoeuvres from a precise orbit: steps in the semi-major axis, averaged over whole
+    orbits (which removes the short-period gravity terms), larger than min_da_m between the n_orb
+    orbits before and after a time. Drag changes a by metres per orbit, so a 100 m step corresponds to
+    a velocity change of roughly 0.05 m/s or more. Returns list of (jd, da_m), one per event."""
+    s = (np.asarray(t_jd) - t_jd[0]) * 86400.0
     rr = np.linalg.norm(r, axis=1)
     vv = np.linalg.norm(v, axis=1)
-    a = 1.0 / (2.0 / rr - vv ** 2 / P.MU) * 1e3                       # m (osculating)
-    dt = np.median(np.diff(t_jd)) * 1440
-    w = max(3, int(round(window_min / dt)))
-    k = np.ones(w) / w
-    am = np.convolve(a, k, mode="same")
-    out = []
-    j = w
-    while j < len(am) - w:
-        da = am[j + w // 2] - am[j - w // 2] if j + w // 2 < len(am) else 0
-        if da > min_da_m:                                             # raising: certainly not drag
-            out.append((float(t_jd[j]), float(da)))
-            j += 2 * w
+    a = 1.0 / (2.0 / rr - vv ** 2 / P.MU) * 1e3
+    ok = np.isfinite(a)
+    s, a = s[ok], a[ok]
+    Pd = 2 * np.pi * np.sqrt((np.median(a) / 1e3) ** 3 / P.MU)
+    grid = np.arange(s[0], s[-1], 10.0)
+    # no interpolation across data gaps longer than 10 minutes
+    gap = np.interp(grid, s[1:], np.diff(s)) > 600
+    ag = np.interp(grid, s, a)
+    w = int(round(Pd / 10.0))
+    c = np.cumsum(np.r_[0.0, ag])
+    am = (c[w:] - c[:-w]) / w                                      # one-orbit mean starting at each grid point
+    bad = np.convolve(gap.astype(float), np.ones(w), mode="valid")[:len(am)] > 0
+    am[bad] = np.nan
+    out, j, W = [], n_orb * w, n_orb * w
+    while j + W < len(am):
+        before = np.nanmean(am[j - W:j:w]) if np.isfinite(am[j - W:j:w]).any() else np.nan
+        after = np.nanmean(am[j + w:j + w + W:w]) if np.isfinite(am[j + w:j + w + W:w]).any() else np.nan
+        da = after - before
+        if np.isfinite(da) and abs(da) > min_da_m:
+            # refine: the step's centre is where the one-orbit mean changes fastest
+            seg = am[j - w:j + 2 * w]
+            k = int(np.nanargmax(np.abs(np.diff(seg)))) if np.isfinite(seg).sum() > 2 else w
+            out.append((float(t_jd[0] + grid[j - w + k + w // 2] / 86400.0), float(da)))
+            j += 2 * W
         else:
-            j += 1
+            j += w // 4
     return out
