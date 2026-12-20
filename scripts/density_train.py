@@ -88,6 +88,11 @@ def main():
     src = Path(os.environ.get("DENSITY_IN", "/tmp/density"))
     model_out = Path(os.environ.get("MODEL_OUT", "/tmp/density_model"))
     OUT.mkdir(parents=True, exist_ok=True)
+    have = {p.stem for p in src.glob("*.parquet")}
+    missing = sorted(set(TRAIN_SATS + HELD_OUT_SATS) - have)
+    if missing:
+        log("waiting for density data:", ", ".join(missing), "- nothing trained")
+        return
     d = pd.concat([pd.read_parquet(p) for p in sorted(src.glob("*.parquet"))], ignore_index=True)
     d = d.dropna(subset=["rho", "rho_msis", "f107", "f107a", "kp", "kp_max24", "ap24"])
     d["y"] = np.log(d.rho.astype(float) / d.rho_msis.astype(float))
