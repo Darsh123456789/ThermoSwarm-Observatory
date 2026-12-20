@@ -68,6 +68,7 @@ def _load_gravity(nmax=N_GRAV):
 
 CNM, SNM = _load_gravity()                # Cd A/m [m^2/kg] = 12.741621 * B* [1/ER]
 GRID_S = 60.0
+STEP_S = 20.0                         # RK4 step: < 30 m difference from 5 s over 2 days (tested on precise orbits)
 GRAVITY_DEGREE = 20                   # 0 = J2-J6 zonal only
 
 
@@ -342,7 +343,7 @@ class Environment:
         return np.atleast_2d(a)
 
 
-def propagate(env, y0, t_end, B, cram=0.0, mult=None, h=5.0, keep_s=60.0):
+def propagate(env, y0, t_end, B, cram=0.0, mult=None, h=STEP_S, keep_s=60.0):
     """Propagate states y0 (n, 6) from 0 to t_end seconds. Returns (times (k,), states (k, n, 6)).
     B, cram: scalars or (n,). mult: (n, grid) or (1, grid) multiplier rows."""
     y0 = np.atleast_2d(np.asarray(y0, float))
@@ -431,12 +432,12 @@ class OrbitFit:
         self.jd0, self.y0, self.B, self.cov, self.rms = jd0, y0, B, cov, rms
         self.env, self.n_obs, self.n_sets, self.cram = env, n_obs, n_sets, cram
 
-    def predict(self, t_end_s, mult=None, h=5.0, keep_s=60.0):
+    def predict(self, t_end_s, mult=None, h=STEP_S, keep_s=60.0):
         return propagate(self.env, self.y0[None], t_end_s, self.B, self.cram, mult, h, keep_s)
 
 
 def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=None, B_prior_sig=1.0,
-              mult_fit=None, iters=8, h=5.0):
+              mult_fit=None, iters=8, h=STEP_S):
     """Fit state and drag coefficient at the epoch of the latest element set to all element sets in
     the previous span_days. tles: list of (line1, line2), any order. The environment covers the fit
     span and the prediction horizon. B_prior (m^2/kg) with log-sigma B_prior_sig regularises B

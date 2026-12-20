@@ -20,6 +20,7 @@ Everything is returned in the radial / along-track / cross-track frame of the no
 import numpy as np
 
 from . import predictor as P
+from .predictor import STEP_S
 
 Z90 = 1.6448536
 
@@ -41,7 +42,7 @@ def _rtn_cov(dpos, basis):
     return (d ** 2).mean(axis=0)
 
 
-def uncertainty(fit, t_query_s, sigma_ln=None, mult_nominal=None, n_ens=24, tau_h=8.0, seed=0, h=5.0):
+def uncertainty(fit, t_query_s, sigma_ln=None, mult_nominal=None, n_ens=24, tau_h=8.0, seed=0, h=STEP_S):
     """Standard deviations (q, 3) in R, T, N (km) of the prediction at t_query_s (s from the fit
     epoch, increasing, >= 0), split by cause: returns dict(od=..., density=..., total_no_floor=...).
 
