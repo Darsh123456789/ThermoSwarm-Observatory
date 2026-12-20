@@ -437,7 +437,7 @@ class OrbitFit:
 
 
 def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=None, B_prior_sig=1.0,
-              mult_fit=None, iters=8, h=STEP_S):
+              mult_fit=None, iters=8, h=STEP_S, mult_fn=None):
     """Fit state and drag coefficient at the epoch of the latest element set to all element sets in
     the previous span_days. tles: list of (line1, line2), any order. The environment covers the fit
     span and the prediction horizon. B_prior (m^2/kg) with log-sigma B_prior_sig regularises B
@@ -448,6 +448,10 @@ def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=
     jd0 = eps[last]
     ref = sats[last]
     env = Environment(jd0, -span_days * 86400 - 3600, horizon_days * 86400 + 3600, ref, drivers)
+    extra = None
+    if mult_fn is not None:                 # density correction computed on this environment's grid
+        extra = mult_fn(env)
+        mult_fit = np.atleast_2d(extra[0])
     t_obs, r_obs, bas, idx = pseudo_obs(tles, jd0, span_days)
     w_set = np.bincount(idx)
     w = 1.0 / np.sqrt(np.maximum(w_set[idx] / 2.0, 1.0))           # correlated points of one set
@@ -502,7 +506,10 @@ def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=
         cov = np.linalg.inv(A) * max(1.0, rms ** 2)
     except np.linalg.LinAlgError:
         cov = np.full((7, 7), np.nan)
-    return OrbitFit(jd0, p[:6], float(np.exp(p[6])), cov, rms, env, len(t_obs), int((w_set > 0).sum()), cram)
+    fit = OrbitFit(jd0, p[:6], float(np.exp(p[6])), cov, rms, env, len(t_obs), int((w_set > 0).sum()), cram)
+    fit.mult = None if mult_fit is None else np.atleast_2d(mult_fit)[0]
+    fit.extra = extra
+    return fit
 
 
 def drivers_persistence(drivers_full, jd0):

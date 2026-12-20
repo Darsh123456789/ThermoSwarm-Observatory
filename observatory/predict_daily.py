@@ -23,6 +23,7 @@ from . import predictor as P
 
 FITS = C.STORE / "predictor" / "fits"
 MAX_OBJECTS = int(os.environ.get("PHYS_MAX_OBJECTS", "200"))
+BUDGET_S = float(os.environ.get("PHYS_BUDGET_S", "1500"))       # wall-clock budget for each of the two stages
 SPAN_D = 3.0
 HORIZON_D = 3.3
 
@@ -73,14 +74,10 @@ def fit_object(args):
     floor = _floor()
     bp, bs = P.b_prior(norad)
     try:
-        fit0 = P.fit_orbit(lines, drv, span_days=SPAN_D, horizon_days=HORIZON_D, B_prior=bp,
-                           B_prior_sig=bs or 1.0)
-        mult, sig = (None, None)
-        fit = fit0
-        if model is not None:
-            mult, sig = _ml_mult(model, fit0.env, drv)
-            fit = P.fit_orbit(lines, drv, span_days=SPAN_D, horizon_days=HORIZON_D, mult_fit=mult[None],
-                              B_prior=bp, B_prior_sig=bs or 1.0)
+        fn = (lambda env: _ml_mult(model, env, drv)) if model is not None else None
+        fit = P.fit_orbit(lines, drv, span_days=SPAN_D, horizon_days=HORIZON_D, B_prior=bp,
+                          B_prior_sig=bs or 1.0, mult_fn=fn, iters=6)
+        mult, sig = (fit.extra if fit.extra is not None else (None, None))
     except Exception as ex:                                              # noqa: BLE001
         return dict(norad=norad, error=str(ex)[:160]), None
     tq = (np.asarray(t_query_jd, float) - fit.jd0) * 86400.0
@@ -128,10 +125,26 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
         lines = list(zip(g.l1, g.l2))
         tq = np.r_[tca_jd[sel.i.to_numpy() == n], tca_jd[sel.j.to_numpy() == n]]
         jobs.append((int(n), lines, jd_now, tq))
-    with ProcessPoolExecutor(n_jobs or max(1, min(4, os.cpu_count() or 1))) as ex:
-        out = list(ex.map(fit_object, jobs))
+    import time
+    from concurrent.futures import wait, FIRST_COMPLETED
+    t_end = time.time() + BUDGET_S
+    done_pairs = []
+    ex = ProcessPoolExecutor(n_jobs or max(1, min(4, os.cpu_count() or 1)))
+    futs = {ex.submit(fit_object, j): j for j in jobs}
+    pending = set(futs)
+    while pending and time.time() < t_end:
+        done, pending = wait(pending, timeout=max(1.0, t_end - time.time()), return_when=FIRST_COMPLETED)
+        for f in done:
+            try:
+                done_pairs.append((futs[f], f.result()))
+            except Exception as e_:                                      # noqa: BLE001
+                done_pairs.append((futs[f], (dict(norad=futs[f][0], error=str(e_)[:160]), None)))
+    for f in pending:
+        f.cancel()
+    ex.shutdown(wait=False, cancel_futures=True)
+    log["skipped_for_time"] = len(pending)
     recs, sig = [], {}
-    for (n, _, _, tq), (rec, res) in zip(jobs, out):
+    for (n, _, _, tq), (rec, res) in done_pairs:
         recs.append(rec)
         if res is not None:
             sig[n] = (tq, res[0], res[1])
@@ -191,7 +204,11 @@ def deviation_monitor(hist, now, max_age_d=2.5):
     floor = _floor()
     alerts, tested = [], 0
     rows_band = []
+    import time
+    t_end = time.time() + BUDGET_S
     for r in prev.itertuples():
+        if time.time() > t_end:
+            break
         new = hist[(hist.norad == r.norad) & (hist.jd > r.jd0) & (hist.jd <= r.jd0 + max_age_d)]
         if not len(new):
             continue
