@@ -4,12 +4,19 @@ name: predictor-validation
 # beside SGP4: one parallel job per window, then a merge. Uses the cached 'predictor-data' (Actions cache).
 on:
   workflow_dispatch:
+    inputs:
+      merge_run_id:
+        description: "only merge the per-window parts of an earlier run (its run id)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   window:
+    if: github.event.inputs.merge_run_id == ''
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -55,6 +62,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: /tmp/parts
+          pattern: part-*
+          run-id: ${{ github.event.inputs.merge_run_id || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Merge and summarise
         env:
           MERGE_ONLY: "1"
