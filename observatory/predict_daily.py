@@ -22,8 +22,8 @@ from . import config as C
 from . import predictor as P
 
 FITS = C.STORE / "predictor" / "fits"
-MAX_OBJECTS = int(os.environ.get("PHYS_MAX_OBJECTS", "200"))
-BUDGET_S = float(os.environ.get("PHYS_BUDGET_S", "1500"))       # wall-clock budget for each of the two stages
+MAX_OBJECTS = int(os.environ.get("PHYS_MAX_OBJECTS", "120"))
+BUDGET_S = float(os.environ.get("PHYS_BUDGET_S", "1200"))       # wall-clock budget for each of the two stages
 SPAN_D = 3.0
 HORIZON_D = 3.3
 
@@ -67,7 +67,10 @@ def _ml_mult(model, env, drivers):
 
 def fit_object(args):
     """Fit one object and return its record and its physics sigmas at the requested times."""
-    norad, lines, jd_now, t_query_jd = args
+    norad, lines, jd_now, t_query_jd = args[:4]
+    import time
+    if len(args) > 4 and time.time() > args[4]:
+        return dict(norad=norad, error="skipped: time budget"), None
     from .physcov import uncertainty
     drv = P.drivers_persistence(_drivers(), jd_now)
     model = _model()
@@ -130,7 +133,7 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     t_end = time.time() + BUDGET_S
     done_pairs = []
     ex = ProcessPoolExecutor(n_jobs or max(1, min(4, os.cpu_count() or 1)))
-    futs = {ex.submit(fit_object, j): j for j in jobs}
+    futs = {ex.submit(fit_object, j + (t_end - 60,)): j for j in jobs}
     pending = set(futs)
     while pending and time.time() < t_end:
         done, pending = wait(pending, timeout=max(1.0, t_end - time.time()), return_when=FIRST_COMPLETED)
