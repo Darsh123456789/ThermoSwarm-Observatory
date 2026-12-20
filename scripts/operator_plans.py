@@ -32,7 +32,7 @@ from observatory.spacetrack import SpaceTrack                             # noqa
 UA = {"User-Agent": "ThermoSwarm-Observatory (research)"}
 FILES = ["starlink", "oneweb", "planet", "iridium", "orbcomm", "ses", "intelsat", "telesat", "kuiper"]
 URL = "https://celestrak.org/NORAD/elements/supplemental/sup-gp.php?FILE={f}&FORMAT=tle"
-DEPART_KM = 5.0
+DEPART_KM = 2.0
 
 
 def fetch_supgp():
@@ -74,7 +74,8 @@ def main():
         g = gp.loc[s.norad]
         a = Satrec.twoline2rv(s.l1, s.l2)
         b = Satrec.twoline2rv(g.TLE_LINE1, g.TLE_LINE2)
-        jd = b.jdsatepoch + b.jdsatepochF
+        jd_b = b.jdsatepoch + b.jdsatepochF
+        jd = max(a.jdsatepoch + a.jdsatepochF, jd_b)   # where the freshest information is
         ea, ra, va = a.sgp4(np.floor(jd), jd - np.floor(jd))
         eb, rb, vb = b.sgp4(np.floor(jd), jd - np.floor(jd))
         if ea or eb:
@@ -82,7 +83,7 @@ def main():
         rh, th, nh = P.rtn(np.array([ra]), np.array([va]))
         d = np.array(rb) - np.array(ra)
         res.append(dict(file=s.file, norad=int(s.norad), name=s.name,
-                        sup_epoch_jd=a.jdsatepoch + a.jdsatepochF, st_epoch_jd=jd,
+                        sup_epoch_jd=a.jdsatepoch + a.jdsatepochF, st_epoch_jd=jd_b, compare_jd=jd,
                         dR_km=float(d @ rh[0]), dT_km=float(d @ th[0]), dN_km=float(d @ nh[0]),
                         alt_km=float(np.linalg.norm(ra) - P.RE)))
     R = pd.DataFrame(res)
@@ -90,7 +91,14 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     R["age_gap_d"] = R.st_epoch_jd - R.sup_epoch_jd
     R["d3_km"] = np.sqrt(R.dR_km ** 2 + R.dT_km ** 2 + R.dN_km ** 2)
-    R["departed"] = (R.d3_km > DEPART_KM) & (R.age_gap_d.abs() < 2)
+    # expected disagreement: the radar-tracked set propagated over the epoch gap (precise-orbit-
+    # calibrated element-set error model); a departure is far outside it
+    from observatory.errmodel import ErrorModel
+    em = ErrorModel.load()
+    sg = em.sigmas_vec(R.alt_km.to_numpy(), R.age_gap_d.abs().to_numpy(), "quiet")
+    R["z_T"] = R.dT_km.abs() / np.hypot(sg[:, 1], 0.2)
+    R["z_R"] = R.dR_km.abs() / np.hypot(sg[:, 0], 0.05)
+    R["departed"] = ((R.z_T > 4) | (R.z_R > 4)) & (R.d3_km > DEPART_KM) & (R.age_gap_d.abs() < 2)
     hist = out / "plan_offsets.parquet"
     R["day"] = str(pd.Timestamp.now("UTC").date())
     old = pd.read_parquet(hist) if hist.exists() else pd.DataFrame()
@@ -104,7 +112,7 @@ def main():
                                  departed=int(g.departed.sum()))
                          for f, g in R.groupby("file")},
                 departures=R[R.departed].sort_values("d3_km", ascending=False).head(50)[
-                    ["file", "norad", "name", "dR_km", "dT_km", "dN_km", "d3_km", "age_gap_d"]].round(3).to_dict("records"))
+                    ["file", "norad", "name", "dR_km", "dT_km", "dN_km", "d3_km", "z_T", "z_R", "age_gap_d"]].round(3).to_dict("records"))
     (out / "summary.json").write_text(json.dumps(summ, indent=1, default=float))
     print(json.dumps({k: v for k, v in summ.items() if k != "departures"}, indent=1))
 
