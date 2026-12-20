@@ -1,0 +1,41 @@
+name: predictor-data
+
+# Truth-satellite element-set histories and precise orbits for the trajectory predictor, kept as
+# assets of the private release 'predictor-data' (private repository only).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spacetrack-jobs
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt viresclient
+      - name: Fetch
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+          SWARM_TOKEN: ${{ secrets.SWARM_TOKEN }}
+          COPERNICUS_USER: ${{ secrets.COPERNICUS_USER }}
+          COPERNICUS_PASS: ${{ secrets.COPERNICUS_PASS }}
+          OUT: /tmp/predictor_data
+        run: python scripts/predictor_data.py
+      - name: Upload to release predictor-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view predictor-data -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create predictor-data -R "$GITHUB_REPOSITORY" --title "Predictor development data (private)" \
+              --notes "Truth-satellite element sets (Space-Track; not for redistribution) and precise orbits (ESA, Copernicus)."
+          gh release upload predictor-data /tmp/predictor_data/* -R "$GITHUB_REPOSITORY" --clobber
