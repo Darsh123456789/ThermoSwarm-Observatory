@@ -24,7 +24,7 @@ from . import predictor as P
 FITS = C.STORE / "predictor" / "fits"
 _FCST = None            # SWPC Kp forecasts (archive + live), loaded once per run in physics_layer
 MAX_OBJECTS = int(os.environ.get("PHYS_MAX_OBJECTS", "120"))
-BUDGET_S = float(os.environ.get("PHYS_BUDGET_S", "1200"))       # wall-clock budget for each of the two stages
+BUDGET_S = float(os.environ.get("PHYS_BUDGET_S", "1800"))       # wall-clock budget for each of the two stages
 SPAN_D = 3.0
 HORIZON_D = 3.3
 
@@ -107,6 +107,24 @@ def fit_object(args):
     return rec, (sig_q, pos_q, tq / 86400.0)
 
 
+WATCH_N = int(os.environ.get("PHYS_WATCH_N", "300"))
+
+
+def watch_list(n=WATCH_N, seed=20261220):
+    """A fixed random sample of operator satellites (Starlink, OneWeb) whose own published orbits give
+    true manoeuvres, to score the course-deviation monitor on real events."""
+    f = C.STORE / "operators" / "plan_offsets.parquet"
+    if not f.exists() or n <= 0:
+        return []
+    d = pd.read_parquet(f, columns=["file", "norad"]).drop_duplicates("norad")
+    d = d[d.file.isin(["starlink", "oneweb"])].sort_values("norad")
+    if not len(d):
+        return []
+    rng = np.random.default_rng(seed)
+    k = min(n, len(d))
+    return sorted(int(x) for x in rng.choice(d.norad.to_numpy(), k, replace=False))
+
+
 def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     """Physics-based Pc for the riskiest events. Returns (events with new columns, fits DataFrame, log)."""
     from .collision import Conjunction
@@ -127,8 +145,10 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
         if len(objs) >= max_objects:
             break
     sel = ev[ev.i.isin(objs) & ev.j.isin(objs)].copy()
+    watch = watch_list()
+    objs_all = objs + [n for n in watch if n not in objs]
     tca_jd = pd.to_datetime(sel.tca).map(lambda t: t.to_julian_date()).to_numpy()
-    h = hist[hist.norad.isin(objs) & (hist.jd >= jd_now - SPAN_D - 0.5) & (hist.jd <= jd_now + 0.01)]
+    h = hist[hist.norad.isin(objs_all) & (hist.jd >= jd_now - SPAN_D - 0.5) & (hist.jd <= jd_now + 0.01)]
     jobs = []
     for n, g in h.groupby("norad"):
         g = g.sort_values("jd")
@@ -137,6 +157,7 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
         lines = list(zip(g.l1, g.l2))
         tq = np.r_[tca_jd[sel.i.to_numpy() == n], tca_jd[sel.j.to_numpy() == n]]
         jobs.append((int(n), lines, jd_now, tq))
+    jobs.sort(key=lambda j: j[0] not in set(objs))          # conjunction objects before the watch list
     import time
     from concurrent.futures import wait, FIRST_COMPLETED
     t_end = time.time() + BUDGET_S
@@ -165,6 +186,8 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
         if res is not None:
             sig[n] = (tq, res[0], res[1], res[2])
     fits = pd.DataFrame(recs)
+    if len(fits):
+        fits["watch"] = fits.norad.isin(set(watch) - set(objs))
     n_err = int(fits["error"].notna().sum()) if "error" in fits else 0
     log.update(objects=len(jobs), fitted=len(fits) - n_err, failed=n_err)
 
@@ -238,7 +261,7 @@ def deviation_monitor(hist, now, max_age_d=2.5):
     drv_full = _drivers()
     model = _model()
     floor = _floor()
-    alerts, tested = [], 0
+    alerts, tested, outcomes = [], 0, []
     rows_band = []
     import time
     t_end = time.time() + BUDGET_S
@@ -273,6 +296,10 @@ def deviation_monitor(hist, now, max_age_d=2.5):
         tested += 1
         v = deviation_test(res)
         alt = float(np.linalg.norm(r.y0[:3]) - P.RE)
+        outcomes.append(dict(norad=int(r.norad), fit_jd0=float(r.jd0), test_day=str(pd.Timestamp(now).date()),
+                             n_sets=v["n_sets"], deviated=bool(v["deviated"]), z_max=float(v.get("z_max", np.nan)),
+                             first_dev_jd=float(v.get("first_epoch_jd", np.nan)), alt_km=alt,
+                             watch=bool(getattr(r, "watch", False))))
         rows_band.append(dict(alt_km=alt, day=0, dT_km=res[-1]["d_rtn_km"][1]))
         if v["deviated"]:
             alerts.append(dict(norad=int(r.norad), alt_km=round(alt, 1), **{k: v[k] for k in ("lead_d", "z_max", "chi2", "d_rtn_km")},
@@ -285,4 +312,10 @@ def deviation_monitor(hist, now, max_age_d=2.5):
         bd = float(b.median_dT_km.iloc[0]) if len(b) and b.n.iloc[0] >= 5 else None
         bm = float(b.mad_dT_km.iloc[0]) if len(b) and b.n.iloc[0] >= 5 else None
         a.update(attribute(dict(d_rtn_km=a["d_rtn_km"]), a["sigma_T_km"], bd, bm))
+    if outcomes:                       # history for scoring against operator-reported manoeuvres
+        hf = C.STORE / "predictor" / "deviation_tests.parquet"
+        old = pd.read_parquet(hf) if hf.exists() else pd.DataFrame()
+        if len(old):
+            old = old[old.test_day != outcomes[0]["test_day"]]
+        pd.concat([old, pd.DataFrame(outcomes)], ignore_index=True).to_parquet(hf, index=False)
     return alerts, dict(tested=tested, deviated=len(alerts), fits_from=files[-1].stem)

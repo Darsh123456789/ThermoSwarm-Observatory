@@ -88,6 +88,20 @@ def main():
                         alt_km=float(np.linalg.norm(ra) - P.RE)))
     R = pd.DataFrame(res)
     out = C.STORE / "operators"
+    # operator orbit history (mean motion etc. of each day's operator-based set): true manoeuvres
+    el = []
+    for _, s in sup.iterrows():
+        a = Satrec.twoline2rv(s.l1, s.l2)
+        el.append(dict(file=s.file, norad=int(s.norad), epoch_jd=a.jdsatepoch + a.jdsatepochF,
+                       n_rev_day=a.no_kozai * 1440 / (2 * np.pi), ecc=a.ecco, inc_deg=np.degrees(a.inclo),
+                       bstar=a.bstar))
+    E = pd.DataFrame(el)
+    hf = out / "supgp_history.parquet"
+    out.mkdir(parents=True, exist_ok=True)
+    if hf.exists():
+        E = pd.concat([pd.read_parquet(hf), E]).drop_duplicates(["norad", "epoch_jd"])
+    E = E[E.epoch_jd > E.epoch_jd.max() - 90]
+    E.to_parquet(hf, index=False)
     out.mkdir(parents=True, exist_ok=True)
     R["age_gap_d"] = R.st_epoch_jd - R.sup_epoch_jd
     R["d3_km"] = np.sqrt(R.dR_km ** 2 + R.dT_km ** 2 + R.dN_km ** 2)
