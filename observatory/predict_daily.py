@@ -22,6 +22,7 @@ from . import config as C
 from . import predictor as P
 
 FITS = C.STORE / "predictor" / "fits"
+_FCST = None            # SWPC Kp forecasts (archive + live), loaded once per run in physics_layer
 MAX_OBJECTS = int(os.environ.get("PHYS_MAX_OBJECTS", "120"))
 BUDGET_S = float(os.environ.get("PHYS_BUDGET_S", "1200"))       # wall-clock budget for each of the two stages
 SPAN_D = 3.0
@@ -72,7 +73,7 @@ def fit_object(args):
     if len(args) > 4 and time.time() > args[4]:
         return dict(norad=norad, error="skipped: time budget"), None
     from .physcov import uncertainty
-    drv = P.drivers_persistence(_drivers(), jd_now)
+    drv = P.drivers_forecast(_drivers(), jd_now, _FCST) if _FCST is not None and len(_FCST) else P.drivers_persistence(_drivers(), jd_now)
     model = _model()
     floor = _floor()
     bp, bs = P.b_prior(norad)
@@ -105,7 +106,10 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     """Physics-based Pc for the riskiest events. Returns (events with new columns, fits DataFrame, log)."""
     from .collision import Conjunction
     from .screening import hbr_m
-    log = {}
+    from .swpc import forecasts
+    global _FCST
+    _FCST = forecasts()
+    log = {"swpc_forecast_latest_issue": str(_FCST.issued.max()) if len(_FCST) else None}
     if ev is None or not len(ev):
         return ev, pd.DataFrame(), log
     jd_now = pd.Timestamp(now).to_julian_date()
@@ -208,6 +212,10 @@ def deviation_monitor(hist, now, max_age_d=2.5):
     prev = pd.read_parquet(files[-1])
     if "error" in prev:
         prev = prev[prev.error.isna()]
+    global _FCST
+    if _FCST is None:
+        from .swpc import forecasts
+        _FCST = forecasts()
     drv_full = _drivers()
     model = _model()
     floor = _floor()
@@ -226,7 +234,7 @@ def deviation_monitor(hist, now, max_age_d=2.5):
             continue
         from sgp4.api import Satrec
         ref = Satrec.twoline2rv(h.l1.iloc[-1], h.l2.iloc[-1])
-        drv = P.drivers_persistence(drv_full, r.jd0)
+        drv = P.drivers_forecast(drv_full, r.jd0, _FCST) if _FCST is not None and len(_FCST) else P.drivers_persistence(drv_full, r.jd0)
         env = P.Environment(r.jd0, -600, (max_age_d + 0.2) * 86400, ref, drv)
         mult, sig = (_ml_mult(model, env, drv) if (model is not None and r.ml) else (None, None))
         fit = P.OrbitFit(r.jd0, np.array(r.y0), r.B, np.array(r.cov).reshape(7, 7), r.rms, env, 0, r.n_sets, 0.0)

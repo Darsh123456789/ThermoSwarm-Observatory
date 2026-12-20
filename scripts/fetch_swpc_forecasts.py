@@ -12,11 +12,13 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from observatory.swpc import MON, parse                                    # noqa: E402,F401
+
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/daily_reports/3day_forecast/"
 UA = {"User-Agent": "ThermoSwarm-Observatory (research)"}
 START = pd.Timestamp("2024-04-01")
-MON = {m: i + 1 for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])}
 
 
 def listing(url):
@@ -38,26 +40,6 @@ def crawl(url, depth=0):
                 continue
             out += crawl(url + h, depth + 1)
     return out
-
-
-def parse(text, issued):
-    """Kp table: 'NOAA Kp index breakdown Dec 21-Dec 23 2026', rows '00-03UT  2.67  3.00  2.33'."""
-    m = re.search(r"Kp index breakdown\s+([A-Z][a-z]{2})\s+(\d{1,2})-([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{4})", text)
-    if not m:
-        return []
-    y = int(m.group(5))                                        # the year belongs to the last day
-    d0 = pd.Timestamp(year=y, month=MON[m.group(3)], day=int(m.group(4))) - pd.Timedelta("2D")
-    rows = []
-    for line in text[m.end():].splitlines():
-        r = re.match(r"\s*(\d{2})-(\d{2})UT\s+(.*)", line)
-        if not r:
-            if rows and line.strip() == "":
-                break
-            continue
-        vals = re.findall(r"(\d+(?:\.\d+)?)", re.sub(r"\(G\d\)", "", r.group(3)))
-        for k, v in enumerate(vals[:3]):
-            rows.append(dict(issued=issued, valid=d0 + pd.Timedelta(days=k, hours=int(r.group(1))), kp_pred=float(v)))
-    return rows
 
 
 def main():

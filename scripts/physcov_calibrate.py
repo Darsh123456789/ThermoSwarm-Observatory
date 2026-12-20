@@ -24,7 +24,8 @@ LEADS = [0, 0.5, 1, 2, 3, 5, 7.01]
 
 
 def load():
-    E = pd.read_parquet(C.STORE / "predictor" / "predictor_errors.parquet")
+    ff = C.STORE / "predictor" / "predictor_errors_fcst.parquet"
+    E = pd.read_parquet(ff if ff.exists() else C.STORE / "predictor" / "predictor_errors.parquet")
     E = E[E.s_od_T.notna()].dropna(subset=["dT"]).reset_index(drop=True)
     bf = C.STORE / "predictor" / "blend_errors.parquet"
     if bf.exists():           # score the uncertainty of the final (blended) prediction
