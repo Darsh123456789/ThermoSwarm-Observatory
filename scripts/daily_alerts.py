@@ -61,7 +61,13 @@ def main():
     title = f"Observatory alert {str(f.get('generated'))[:10]}"
     if os.environ.get("GITHUB_ACTIONS"):
         subprocess.run(["gh", "label", "create", "alert", "--color", "B60205", "--force"], check=False)
-        subprocess.run(["gh", "issue", "create", "--title", title, "--body", body, "--label", "alert"], check=False)
+        r = subprocess.run(["gh", "issue", "list", "--label", "alert", "--state", "open", "--json", "number,title"],
+                           capture_output=True, text=True, check=False)
+        same = [i for i in (json.loads(r.stdout or "[]")) if i["title"] == title]
+        if same:            # one issue per day: a re-run updates it
+            subprocess.run(["gh", "issue", "edit", str(same[0]["number"]), "--body", body], check=False)
+        else:
+            subprocess.run(["gh", "issue", "create", "--title", title, "--body", body, "--label", "alert"], check=False)
     else:
         print(title)
         print(body)
