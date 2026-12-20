@@ -1,22 +1,21 @@
 name: predictor-validation
 
 # Scores the ThermoSwarm Predictor (and its physics-based uncertainty) against precise orbits,
-# beside SGP4. Uses the private release 'predictor-data'; commits statistics to store/predictor/.
+# beside SGP4: one parallel job per window, then a merge. Uses the private release 'predictor-data'.
 on:
   workflow_dispatch:
-    inputs:
-      windows:
-        description: "comma-separated window indices (empty = all)"
-        required: false
-        default: ""
 
 permissions:
   contents: write
 
 jobs:
-  validate:
+  window:
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        w: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,11 +28,37 @@ jobs:
         run: |
           mkdir -p /tmp/predictor_data
           gh release download predictor-data -R "$GITHUB_REPOSITORY" -D /tmp/predictor_data
-      - name: Validate
+      - name: Validate window
         env:
           DATA: /tmp/predictor_data
-          ONLY_WINDOWS: ${{ github.event.inputs.windows }}
+          ONLY_WINDOWS: ${{ matrix.w }}
+          PART_NAME: w${{ matrix.w }}
+          OUT: /tmp/part
           WORKERS: "4"
+        run: mkdir -p /tmp/part && python scripts/predictor_validation.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-w${{ matrix.w }}
+          path: /tmp/part/part_w${{ matrix.w }}.parquet
+          retention-days: 7
+
+  merge:
+    needs: window
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/parts
+      - name: Merge and summarise
+        env:
+          MERGE_ONLY: "1"
+          PARTS: /tmp/parts
         run: python scripts/predictor_validation.py
       - name: Commit
         run: |

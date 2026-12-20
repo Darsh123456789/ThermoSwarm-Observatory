@@ -39,8 +39,36 @@ AU = 149597870.7
 # EGM96 unnormalised zonal coefficients J2..J6 (index = degree)
 JN = np.array([0.0, 0.0, 1.08262668355e-3, -2.53265648533e-6, -1.61962159137e-6,
                -2.27296082869e-7, 5.40681239107e-7])
-BSTAR_TO_B = 12.741621                # Cd A/m [m^2/kg] = 12.741621 * B* [1/ER]
+BSTAR_TO_B = 12.741621
+GM_EGM = 398600.4415
+R_EGM = 6378.1363
+N_GRAV = 20                           # degree and order of the EGM96 field used
+
+
+def _load_gravity(nmax=N_GRAV):
+    """Unnormalised EGM96 C_nm, S_nm to degree nmax (C00 = 1)."""
+    from math import factorial
+    from pathlib import Path
+    Cn = np.zeros((nmax + 2, nmax + 2))
+    Sn = np.zeros((nmax + 2, nmax + 2))
+    Cn[0, 0] = 1.0
+    f = Path(__file__).resolve().parents[1] / "data" / "gravity" / "egm96_n20.txt"
+    for line in f.read_text().splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        n, m, c, sv = line.split()
+        n, m = int(n), int(m)
+        if n > nmax:
+            continue
+        k = 1.0 if m == 0 else 2.0
+        N = np.sqrt(k * (2 * n + 1) * factorial(n - m) / factorial(n + m))
+        Cn[n, m], Sn[n, m] = float(c) * N, float(sv) * N
+    return Cn, Sn
+
+
+CNM, SNM = _load_gravity()                # Cd A/m [m^2/kg] = 12.741621 * B* [1/ER]
 GRID_S = 60.0
+GRAVITY_DEGREE = 20                   # 0 = J2-J6 zonal only
 
 
 # ------------------------------------------------------------------ ephemerides (low precision)
@@ -74,24 +102,75 @@ def sun_moon_teme(jd):
 
 # ------------------------------------------------------------------ force model (numba)
 
+@nb.njit(cache=True)
+def _grav_bf(x, y, z, nmax):
+    """Montenbruck & Gill (2000) eq. 3.33: acceleration (km/s^2) of the EGM96 field to degree and
+    order nmax at the body-fixed position (x, y, z) km, central term included."""
+    r2 = x * x + y * y + z * z
+    rho = R_EGM * R_EGM / r2
+    x0, y0, z0 = R_EGM * x / r2, R_EGM * y / r2, R_EGM * z / r2
+    n1 = nmax + 2
+    V = np.zeros((n1, n1))
+    W = np.zeros((n1, n1))
+    V[0, 0] = R_EGM / np.sqrt(r2)
+    V[1, 0] = z0 * V[0, 0]
+    for n in range(2, n1):
+        V[n, 0] = ((2 * n - 1) * z0 * V[n - 1, 0] - (n - 1) * rho * V[n - 2, 0]) / n
+    for m in range(1, n1):
+        V[m, m] = (2 * m - 1) * (x0 * V[m - 1, m - 1] - y0 * W[m - 1, m - 1])
+        W[m, m] = (2 * m - 1) * (x0 * W[m - 1, m - 1] + y0 * V[m - 1, m - 1])
+        if m + 1 < n1:
+            V[m + 1, m] = (2 * m + 1) * z0 * V[m, m]
+            W[m + 1, m] = (2 * m + 1) * z0 * W[m, m]
+        for n in range(m + 2, n1):
+            V[n, m] = ((2 * n - 1) * z0 * V[n - 1, m] - (n + m - 1) * rho * V[n - 2, m]) / (n - m)
+            W[n, m] = ((2 * n - 1) * z0 * W[n - 1, m] - (n + m - 1) * rho * W[n - 2, m]) / (n - m)
+    ax = ay = az = 0.0
+    for m in range(0, nmax + 1):
+        for n in range(m, nmax + 1):
+            C = CNM[n, m]
+            S = SNM[n, m]
+            if m == 0:
+                ax -= C * V[n + 1, 1]
+                ay -= C * W[n + 1, 1]
+                az += (n + 1) * (-C * V[n + 1, 0])
+            else:
+                fac = 0.5 * (n - m + 1) * (n - m + 2)
+                ax += 0.5 * (-C * V[n + 1, m + 1] - S * W[n + 1, m + 1]) + fac * (C * V[n + 1, m - 1] + S * W[n + 1, m - 1])
+                ay += 0.5 * (-C * W[n + 1, m + 1] + S * V[n + 1, m + 1]) + fac * (-C * W[n + 1, m - 1] + S * V[n + 1, m - 1])
+                az += (n - m + 1) * (-C * V[n + 1, m] - S * W[n + 1, m])
+    k = GM_EGM / (R_EGM * R_EGM)
+    return ax * k, ay * k, az * k
+
+
 @nb.njit(cache=True, fastmath=False)
-def _accel(t, r, v, B, cram, mult_row, env, tg0, out):
+def _accel(t, r, v, B, cram, mult_row, env, tg0, out, theta0=0.0, nmax=0):
     """Acceleration (km/s^2) at time t (s from t0). env columns on the 60 s grid:
     0 rho_ref, 1 h_ref, 2 H, 3-5 sun, 6-8 moon. mult_row: density multiplier on the same grid."""
     x, y, z = r[0], r[1], r[2]
     rr2 = x * x + y * y + z * z
     rr = np.sqrt(rr2)
     s = z / rr
-    # central + zonal harmonics
-    ax = -MU * x / (rr2 * rr)
-    ay = -MU * y / (rr2 * rr)
-    az = -MU * z / (rr2 * rr)
+    if nmax > 0:
+        # full field in the Earth-fixed frame (rotation about z by Greenwich sidereal angle)
+        th = theta0 + OMEGA * t
+        c_, s_ = np.cos(th), np.sin(th)
+        gx, gy, gz = _grav_bf(c_ * x + s_ * y, -s_ * x + c_ * y, z, nmax)
+        ax = c_ * gx - s_ * gy
+        ay = s_ * gx + c_ * gy
+        az = gz
+        nz = 1                        # skip the zonal loop below
+    else:
+        ax = -MU * x / (rr2 * rr)
+        ay = -MU * y / (rr2 * rr)
+        az = -MU * z / (rr2 * rr)
+        nz = 7
     p_nm2, p_nm1 = 1.0, s            # P0, P1
     d_nm2, d_nm1 = 0.0, 1.0          # P0', P1'
     ux, uy, uz = x / rr, y / rr, z / rr
     rn = RE / rr
     rpow = rn
-    for n in range(2, 7):
+    for n in range(2, nz):
         pn = ((2 * n - 1) * s * p_nm1 - (n - 1) * p_nm2) / n
         dn = d_nm2 + (2 * n - 1) * p_nm1
         rpow *= rn
@@ -163,7 +242,7 @@ JN_C = JN.copy()
 
 
 @nb.njit(cache=True)
-def _rk4_batch(y0, B, cram, mult, env, tg0, h, nsteps, keep_every):
+def _rk4_batch(y0, B, cram, mult, env, tg0, h, nsteps, keep_every, theta0, nmax):
     """Advance every member of the batch y0 (n, 6) by nsteps steps of h seconds (h may be negative).
     Returns states every keep_every steps, shape (nkeep, n, 6), including the start."""
     n = y0.shape[0]
@@ -183,22 +262,22 @@ def _rk4_batch(y0, B, cram, mult, env, tg0, h, nsteps, keep_every):
         for step in range(1, nsteps + 1):
             r = y[:3]
             v = y[3:]
-            _accel(t, r, v, B[m], cram[m], mult[m], env, tg0, a1)
+            _accel(t, r, v, B[m], cram[m], mult[m], env, tg0, a1, theta0, nmax)
             for i in range(3):
                 rt[i] = r[i] + 0.5 * h * v[i]
                 vt[i] = v[i] + 0.5 * h * a1[i]
             k2r = vt.copy()
-            _accel(t + 0.5 * h, rt, vt, B[m], cram[m], mult[m], env, tg0, a2)
+            _accel(t + 0.5 * h, rt, vt, B[m], cram[m], mult[m], env, tg0, a2, theta0, nmax)
             for i in range(3):
                 rt[i] = r[i] + 0.5 * h * k2r[i]
                 vt[i] = v[i] + 0.5 * h * a2[i]
             k3r = vt.copy()
-            _accel(t + 0.5 * h, rt, vt, B[m], cram[m], mult[m], env, tg0, a3)
+            _accel(t + 0.5 * h, rt, vt, B[m], cram[m], mult[m], env, tg0, a3, theta0, nmax)
             for i in range(3):
                 rt[i] = r[i] + h * k3r[i]
                 vt[i] = v[i] + h * a3[i]
             k4r = vt.copy()
-            _accel(t + h, rt, vt, B[m], cram[m], mult[m], env, tg0, a4)
+            _accel(t + h, rt, vt, B[m], cram[m], mult[m], env, tg0, a4, theta0, nmax)
             ynew = np.empty(6)
             for i in range(3):
                 ynew[i] = r[i] + h / 6.0 * (v[i] + 2 * k2r[i] + 2 * k3r[i] + k4r[i])
@@ -245,6 +324,7 @@ class Environment:
         H = 10.0 / np.log(np.maximum(rho0 / np.maximum(rho1, 1e-30), 1.0001))
         sun, moon = sun_moon_teme(jd)
         self.env = np.ascontiguousarray(np.c_[rho0, h, H, sun, moon])
+        self.theta0 = float(gstime(jd0))
         self.t = tg
         self.alt = h
         self.lat, self.lon = lat, lon
@@ -275,7 +355,8 @@ def propagate(env, y0, t_end, B, cram=0.0, mult=None, h=5.0, keep_s=60.0):
     nsteps = int(np.ceil(abs(t_end) / h))
     keep_every = max(1, int(round(keep_s / h)))
     nsteps = int(np.ceil(nsteps / keep_every)) * keep_every
-    out = _rk4_batch(y0, B, cram, np.ascontiguousarray(M), env.env, env.tg0, hs, nsteps, keep_every)
+    out = _rk4_batch(y0, B, cram, np.ascontiguousarray(M), env.env, env.tg0, hs, nsteps, keep_every,
+                     env.theta0, GRAVITY_DEGREE)
     times = np.arange(out.shape[0]) * hs * keep_every
     return times, out
 

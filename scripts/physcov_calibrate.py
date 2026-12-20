@@ -46,7 +46,7 @@ def empirical_sigmas(E):
     kp = three.kp.reindex(t0.dt.floor("3h"), method="ffill").to_numpy()
     s = em.sigmas_vec(E.alt_km.to_numpy(), E.lead_days.to_numpy(), "quiet")
     k = np.array([rule.factor(max(float(q), 0.0), a, l) for q, a, l in zip(kp, E.alt_km, E.lead_days)])
-    return s * k[:, None]
+    return s * k
 
 
 def score(E, sig, mask):
@@ -58,6 +58,7 @@ def score(E, sig, mask):
     for c, comp in enumerate("RTN"):
         out[comp] = dict(coverage=round(float(inside[:, c].mean()), 4),
                          mean_bound_km=round(float(Z90 * s[:, c].mean()), 3),
+                         median_bound_km=round(float(Z90 * np.median(s[:, c])), 3),
                          by_lead={b: round(float(inside[lb == b, c].mean()), 4) for b in sorted(set(lb))})
     return out
 
@@ -74,7 +75,7 @@ def main():
     f = Floor.fit(err[train.to_numpy()], phys[train.to_numpy()], E.lead_days.to_numpy()[train.to_numpy()])
     sig_test = f.sigma(phys, E.lead_days.to_numpy())
     res = dict(train_windows=split, test_windows=[w for w in windows if w not in split],
-               floor_from_train=dict(coef=f.coef),
+               floor_from_train=dict(coef=f.coef, scale=f.scale),
                physics_test=score(E, sig_test, test), empirical_test=score(E, emp, test),
                physics_without_floor_test=score(E, phys, test))
     # leave-one-window-out
@@ -94,7 +95,7 @@ def main():
     (C.STORE / "predictor" / "floor.json").write_text(fa.to_json())
     (C.STORE / "predictor" / "physcov_validation.json").write_text(json.dumps(res, indent=1, default=float))
     for k in ("physics_test", "empirical_test", "physics_without_floor_test"):
-        print(k, {c: (res[k][c]["coverage"], res[k][c]["mean_bound_km"]) for c in "RTN"})
+        print(k, {c: (res[k][c]["coverage"], res[k][c]["median_bound_km"], res[k][c]["by_lead"]) for c in "RTN"})
 
 
 if __name__ == "__main__":

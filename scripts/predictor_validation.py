@@ -202,9 +202,17 @@ def main():
             if len(tl) >= 3:
                 jobs.append((k, WINDOWS[k], g.sat.iloc[0], tl, g.reset_index(drop=True), data, ml_dir))
     log("jobs", len(jobs))
-    with ProcessPoolExecutor(int(os.environ.get("WORKERS", os.cpu_count() or 2))) as ex:
-        parts = [p for p in ex.map(run_one, jobs) if len(p)]
-    E = pd.concat(parts, ignore_index=True)
+    if os.environ.get("MERGE_ONLY") == "1":
+        E = pd.concat([pd.read_parquet(f) for f in sorted(Path(os.environ["PARTS"]).glob("**/part_*.parquet"))],
+                      ignore_index=True)
+    else:
+        with ProcessPoolExecutor(int(os.environ.get("WORKERS", os.cpu_count() or 2))) as ex:
+            parts = [p for p in ex.map(run_one, jobs) if len(p)]
+        E = pd.concat(parts, ignore_index=True)
+        if os.environ.get("PART_NAME"):
+            E.to_parquet(out / f"part_{os.environ['PART_NAME']}.parquet", index=False)
+            log("part written", len(E))
+            return 0
     E.astype({c: "float32" for c in ("lead_days", "dR", "dT", "dN", "alt_km")}).to_parquet(out / "predictor_errors.parquet", index=False)
     res = summarise(E)
     res["span_days"] = SPAN

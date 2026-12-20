@@ -85,8 +85,11 @@ def uncertainty(fit, t_query_s, sigma_ln=None, mult_nominal=None, n_ens=24, tau_
 
 
 class Floor:
-    """Additive model-error variance per component as a function of lead time (days):
-    var = (a + b * lead)^2, fitted so the 90% bounds hold on calibration data."""
+    """Calibration of the physics-based sigma per component c and lead time L (days):
+    sigma_c = sqrt((k_c * sigma_phys_c)^2 + (a_c + b_c * L)^2): a scale k for what the physics
+    represents but under- or over-states, plus an additive model-error term for what it omits.
+    Fitted on precise-orbit errors so that the 90% bound holds in every lead bin with the smallest
+    median width."""
 
     def __init__(self, coef=None, scale=None):
         self.coef = coef or {"R": (0.05, 0.02), "T": (0.2, 0.2), "N": (0.08, 0.01)}
@@ -96,31 +99,34 @@ class Floor:
         out = np.empty_like(sig_phys)
         for c, comp in enumerate("RTN"):
             a, b = self.coef[comp]
-            out[:, c] = self.scale[comp] * np.sqrt(sig_phys[:, c] ** 2 + (a + b * lead_days) ** 2)
+            out[:, c] = np.sqrt((self.scale[comp] * sig_phys[:, c]) ** 2 + (a + b * lead_days) ** 2)
         return out
 
     @classmethod
     def fit(cls, err, sig_phys, lead_days, target=0.90):
-        """err, sig_phys: (n, 3). Grid search of (a, b) per component minimising the mean bound width
-        subject to coverage >= target in every lead bin."""
         bins = np.digitize(lead_days, [0.5, 1, 2, 3, 5])
+        ub = np.unique(bins)
         coef, scale = {}, {}
         for c, comp in enumerate("RTN"):
             e, s = np.abs(err[:, c]), sig_phys[:, c]
             best = None
-            for a in np.geomspace(0.005, 3.0, 25):
-                for b in np.r_[0, np.geomspace(0.001, 5.0, 25)]:
-                    sg = np.sqrt(s ** 2 + (a + b * lead_days) ** 2)
-                    inside = e <= Z90 * sg
-                    ok = all(inside[bins == k].mean() >= target for k in np.unique(bins))
-                    if ok:
-                        w = np.mean(sg)
-                        if best is None or w < best[0]:
-                            best = (w, a, b)
+            for k in np.r_[0.0, np.geomspace(0.5, 6.0, 16)]:
+                ks2 = (k * s) ** 2
+                for a in np.r_[0.0, np.geomspace(0.01, 5.0, 18)]:
+                    for b in np.r_[0.0, np.geomspace(0.005, 8.0, 18)]:
+                        sg = np.sqrt(ks2 + (a + b * lead_days) ** 2)
+                        if not np.all(sg > 0):
+                            continue
+                        inside = e <= Z90 * sg
+                        if all(inside[bins == q].mean() >= target for q in ub):
+                            w = float(np.median(sg))
+                            if best is None or w < best[0]:
+                                best = (w, k, a, b)
+                            break                      # larger b only widens
             if best is None:
-                best = (None, 3.0, 5.0)
-            coef[comp] = (float(best[1]), float(best[2]))
-            scale[comp] = 1.0
+                best = (None, 6.0, 5.0, 8.0)
+            scale[comp] = float(best[1])
+            coef[comp] = (float(best[2]), float(best[3]))
         return cls(coef, scale)
 
     def to_json(self):
