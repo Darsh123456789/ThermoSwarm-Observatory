@@ -1,0 +1,66 @@
+name: density-train
+
+# Phase 3b: train and test the machine-learned density correction on in-situ densities.
+# Metrics are public (store/density/); the trained model goes to the private repository
+# ThermoSwarm-Observatory-Restricted when RESTRICTED_REPO_TOKEN is set (else a workflow artifact).
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["density-data"]
+    types: [completed]
+  push:
+    paths: [scripts/density_train.py, observatory/density_ml.py]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: density-train
+  cancel-in-progress: true
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Download density data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/density
+          gh release download density-data -R "$GITHUB_REPOSITORY" -D /tmp/density -p "*.parquet"
+          ls -la /tmp/density
+      - name: Train and evaluate
+        env:
+          DENSITY_IN: /tmp/density
+          MODEL_OUT: /tmp/density_model
+        run: python scripts/density_train.py
+      - name: Store model in the restricted repository
+        env:
+          TOKEN: ${{ secrets.RESTRICTED_REPO_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "RESTRICTED_REPO_TOKEN not set; model kept as artifact"; exit 0; fi
+          git clone -q --depth 1 "https://x-access-token:${TOKEN}@github.com/Darsh123456789/ThermoSwarm-Observatory-Restricted.git" /tmp/restricted
+          mkdir -p /tmp/restricted/models/density && cp -r /tmp/density_model/* /tmp/restricted/models/density/
+          cd /tmp/restricted
+          git config user.name "observatory-bot"; git config user.email "observatory-bot@users.noreply.github.com"
+          git add -A && (git diff --cached --quiet || git commit -qm "Density model $(date -u +%F)") && git push -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: density-model
+          path: /tmp/density_model
+          retention-days: 30
+      - name: Commit evaluation
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/density
+          git diff --cached --quiet && exit 0
+          git commit -m "Density model evaluation"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
