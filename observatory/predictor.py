@@ -103,15 +103,14 @@ def sun_moon_teme(jd):
 # ------------------------------------------------------------------ force model (numba)
 
 @nb.njit(cache=True)
-def _grav_bf(x, y, z, nmax):
+def _grav_bf(x, y, z, nmax, V, W):
     """Montenbruck & Gill (2000) eq. 3.33: acceleration (km/s^2) of the EGM96 field to degree and
     order nmax at the body-fixed position (x, y, z) km, central term included."""
     r2 = x * x + y * y + z * z
     rho = R_EGM * R_EGM / r2
     x0, y0, z0 = R_EGM * x / r2, R_EGM * y / r2, R_EGM * z / r2
     n1 = nmax + 2
-    V = np.zeros((n1, n1))
-    W = np.zeros((n1, n1))
+    W[0, 0] = 0.0
     V[0, 0] = R_EGM / np.sqrt(r2)
     V[1, 0] = z0 * V[0, 0]
     for n in range(2, n1):
@@ -144,7 +143,7 @@ def _grav_bf(x, y, z, nmax):
 
 
 @nb.njit(cache=True, fastmath=False)
-def _accel(t, r, v, B, cram, mult_row, env, tg0, out, theta0=0.0, nmax=0):
+def _accel(t, r, v, B, cram, mult_row, env, tg0, out, theta0, nmax, V, W):
     """Acceleration (km/s^2) at time t (s from t0). env columns on the 60 s grid:
     0 rho_ref, 1 h_ref, 2 H, 3-5 sun, 6-8 moon. mult_row: density multiplier on the same grid."""
     x, y, z = r[0], r[1], r[2]
@@ -155,7 +154,7 @@ def _accel(t, r, v, B, cram, mult_row, env, tg0, out, theta0=0.0, nmax=0):
         # full field in the Earth-fixed frame (rotation about z by Greenwich sidereal angle)
         th = theta0 + OMEGA * t
         c_, s_ = np.cos(th), np.sin(th)
-        gx, gy, gz = _grav_bf(c_ * x + s_ * y, -s_ * x + c_ * y, z, nmax)
+        gx, gy, gz = _grav_bf(c_ * x + s_ * y, -s_ * x + c_ * y, z, nmax, V, W)
         ax = c_ * gx - s_ * gy
         ay = s_ * gx + c_ * gy
         az = gz
@@ -254,6 +253,8 @@ def _rk4_batch(y0, B, cram, mult, env, tg0, h, nsteps, keep_every, theta0, nmax)
     a4 = np.empty(3)
     rt = np.empty(3)
     vt = np.empty(3)
+    Vs = np.zeros((nmax + 2, nmax + 2))
+    Ws = np.zeros((nmax + 2, nmax + 2))
     for m in range(n):
         y = y0[m].copy()
         out[0, m] = y
@@ -262,22 +263,22 @@ def _rk4_batch(y0, B, cram, mult, env, tg0, h, nsteps, keep_every, theta0, nmax)
         for step in range(1, nsteps + 1):
             r = y[:3]
             v = y[3:]
-            _accel(t, r, v, B[m], cram[m], mult[m], env, tg0, a1, theta0, nmax)
+            _accel(t, r, v, B[m], cram[m], mult[m], env, tg0, a1, theta0, nmax, Vs, Ws)
             for i in range(3):
                 rt[i] = r[i] + 0.5 * h * v[i]
                 vt[i] = v[i] + 0.5 * h * a1[i]
             k2r = vt.copy()
-            _accel(t + 0.5 * h, rt, vt, B[m], cram[m], mult[m], env, tg0, a2, theta0, nmax)
+            _accel(t + 0.5 * h, rt, vt, B[m], cram[m], mult[m], env, tg0, a2, theta0, nmax, Vs, Ws)
             for i in range(3):
                 rt[i] = r[i] + 0.5 * h * k2r[i]
                 vt[i] = v[i] + 0.5 * h * a2[i]
             k3r = vt.copy()
-            _accel(t + 0.5 * h, rt, vt, B[m], cram[m], mult[m], env, tg0, a3, theta0, nmax)
+            _accel(t + 0.5 * h, rt, vt, B[m], cram[m], mult[m], env, tg0, a3, theta0, nmax, Vs, Ws)
             for i in range(3):
                 rt[i] = r[i] + h * k3r[i]
                 vt[i] = v[i] + h * a3[i]
             k4r = vt.copy()
-            _accel(t + h, rt, vt, B[m], cram[m], mult[m], env, tg0, a4, theta0, nmax)
+            _accel(t + h, rt, vt, B[m], cram[m], mult[m], env, tg0, a4, theta0, nmax, Vs, Ws)
             ynew = np.empty(6)
             for i in range(3):
                 ynew[i] = r[i] + h / 6.0 * (v[i] + 2 * k2r[i] + 2 * k3r[i] + k4r[i])
