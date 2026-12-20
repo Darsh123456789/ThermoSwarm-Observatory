@@ -1,0 +1,39 @@
+name: discos
+
+# ESA DISCOSweb physical properties of every catalogued object (mass, size, cross-sections, class).
+# Stored in this private repository only (DISCOS terms do not allow redistribution).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 0"      # weekly refresh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: discos
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install requests pandas pyarrow
+      - name: Fetch DISCOS
+        env:
+          DISCOS_TOKEN: ${{ secrets.DISCOS_TOKEN }}
+          DISCOS_OUT: store/discos
+        run: python scripts/discos_fetch.py
+      - name: Commit
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/discos
+          git diff --cached --quiet && exit 0
+          git commit -m "DISCOS object properties"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
