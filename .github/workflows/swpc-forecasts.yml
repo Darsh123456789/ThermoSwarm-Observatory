@@ -1,0 +1,30 @@
+name: swpc-forecasts
+
+# Archive of the NOAA SWPC 3-day Kp forecasts as issued (NCEI), for honest forecast-based scoring.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "11 5 * * 1"
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install requests pandas
+      - run: python scripts/fetch_swpc_forecasts.py
+      - name: Commit
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/drivers
+          git diff --cached --quiet && exit 0
+          git commit -m "SWPC 3-day Kp forecast archive"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
