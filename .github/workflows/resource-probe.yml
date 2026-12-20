@@ -1,0 +1,34 @@
+name: resource-probe
+
+# Which external data services can the Observatory reach with the repository's secrets?
+# Records secret NAMES and pass/fail only (store/resources/status.json); never values or data.
+on:
+  workflow_dispatch:
+  push:
+    paths: [scripts/resource_probe.py, .github/workflows/resource-probe.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install requests viresclient
+      - name: Probe services
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+        run: python scripts/resource_probe.py
+      - name: Commit status
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/resources/status.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Resource probe"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
