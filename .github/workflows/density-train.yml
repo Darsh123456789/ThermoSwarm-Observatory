@@ -41,16 +41,9 @@ jobs:
           DENSITY_IN: /tmp/density
           MODEL_OUT: /tmp/density_model
         run: python scripts/density_train.py
-      - name: Store model in the restricted repository
-        env:
-          TOKEN: ${{ secrets.RESTRICTED_REPO_TOKEN }}
+      - name: Keep the model in this (private) repository
         run: |
-          if [ -z "$TOKEN" ]; then echo "RESTRICTED_REPO_TOKEN not set; model kept as artifact"; exit 0; fi
-          git clone -q --depth 1 "https://x-access-token:${TOKEN}@github.com/Darsh123456789/ThermoSwarm-Observatory-Restricted.git" /tmp/restricted
-          mkdir -p /tmp/restricted/models/density && cp -r /tmp/density_model/* /tmp/restricted/models/density/
-          cd /tmp/restricted
-          git config user.name "observatory-bot"; git config user.email "observatory-bot@users.noreply.github.com"
-          git add -A && (git diff --cached --quiet || git commit -qm "Density model $(date -u +%F)") && git push -q
+          mkdir -p models/density && rm -f models/density/* && cp -r /tmp/density_model/* models/density/
       - uses: actions/upload-artifact@v4
         with:
           name: density-model
@@ -60,7 +53,7 @@ jobs:
         run: |
           git config user.name  "observatory-bot"
           git config user.email "observatory-bot@users.noreply.github.com"
-          git add store/density
+          git add store/density models/density
           git diff --cached --quiet && exit 0
           git commit -m "Density model evaluation"
           for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done

@@ -6,6 +6,7 @@ scipy==1.18.1
 pymsis==0.13.0
 sgp4==2.27
 xgboost==3.4.1
+numba==0.68.1
 scikit-learn==1.9.1
 requests==2.34.2
 pytest==9.2.0
