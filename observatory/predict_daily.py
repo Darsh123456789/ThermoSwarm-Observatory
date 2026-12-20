@@ -95,7 +95,7 @@ def fit_object(args):
     rec = dict(norad=int(norad), jd0=float(fit.jd0), B=float(fit.B), rms=float(fit.rms), n_sets=int(fit.n_sets),
                y0=[float(x) for x in fit.y0], cov=[float(x) for x in np.ravel(fit.cov)],
                ml=model is not None, b_prior=bp)
-    return rec, (sig_q, pos_q)
+    return rec, (sig_q, pos_q, tq / 86400.0)
 
 
 def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
@@ -147,7 +147,7 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     for (n, _, _, tq), (rec, res) in done_pairs:
         recs.append(rec)
         if res is not None:
-            sig[n] = (tq, res[0], res[1])
+            sig[n] = (tq, res[0], res[1], res[2])
     fits = pd.DataFrame(recs)
     n_err = int(fits["error"].notna().sum()) if "error" in fits else 0
     log.update(objects=len(jobs), fitted=len(fits) - n_err, failed=n_err)
@@ -155,20 +155,26 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     def lookup(n, t):
         if n not in sig:
             return None, None
-        tq, s, p = sig[n]
+        tq, s, p, lead = sig[n]
         k = int(np.argmin(np.abs(tq - t)))
-        return (s[k], p[k]) if abs(tq[k] - t) < 1e-6 and np.isfinite(s[k]).all() else (None, None)
+        return (s[k], p[k], lead[k]) if abs(tq[k] - t) < 1e-6 and np.isfinite(s[k]).all() else (None, None, None)
 
+    from .blend import Blend
+    bfile = C.STORE / "predictor" / "blend.json"
+    blend = Blend.from_json(bfile.read_text()) if bfile.exists() else Blend([1.0] * 9)
     pc_phys, sT1, sT2, miss_pred = [], [], [], []
     for e, t in zip(sel.itertuples(), tca_jd):
-        s1, p1 = lookup(int(e.i), t)
-        s2, p2 = lookup(int(e.j), t)
+        s1, p1, l1 = lookup(int(e.i), t)
+        s2, p2, l2 = lookup(int(e.j), t)
         if s1 is None or s2 is None:
             pc_phys.append(np.nan), sT1.append(np.nan), sT2.append(np.nan), miss_pred.append(np.nan)
             continue
         c1 = np.diag((s1 * 1e3) ** 2)
         c2 = np.diag((s2 * 1e3) ** 2)
-        r1, v1, r2, v2 = (np.array(x, float) * 1e3 for x in (e.r1, e.v1, e.r2, e.v2))
+        # final Predictor positions: lead-dependent blend of the numerical prediction with SGP4
+        p1 = blend.combine(p1, np.array(e.r1, float), l1)
+        p2 = blend.combine(p2, np.array(e.r2, float), l2)
+        r1, v1, r2, v2 = (np.array(x, float) * 1e3 for x in (p1, e.v1, p2, e.v2))
         conj = Conjunction(r1, v1, c1, r2, v2, c2, hbr_m(e.rcs_i, e.rcs_j, e.i, e.j), lead_h=e.lead_h)
         pc_phys.append(float(conj.pc()))
         sT1.append(float(s1[1]))

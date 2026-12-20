@@ -169,8 +169,16 @@ def main():
         for norad, g in tles.groupby("norad"):
             jobs.append((k, win, names.get(int(norad), str(norad)), g, data, ml_dir, floor_json, 1000 * k + int(norad) % 1000))
     log("jobs", len(jobs))
-    with ProcessPoolExecutor(int(os.environ.get("WORKERS", os.cpu_count() or 2))) as ex:
-        R = pd.concat([r for r in ex.map(run_sat, jobs) if len(r)], ignore_index=True)
+    if os.environ.get("MERGE_ONLY") == "1":
+        R = pd.concat([pd.read_parquet(f) for f in sorted(Path(os.environ["PARTS"]).glob("**/dev_part_*.parquet"))],
+                      ignore_index=True)
+    else:
+        with ProcessPoolExecutor(int(os.environ.get("WORKERS", os.cpu_count() or 2))) as ex:
+            R = pd.concat([r for r in ex.map(run_sat, jobs) if len(r)], ignore_index=True)
+        if os.environ.get("PART_NAME"):
+            out.mkdir(parents=True, exist_ok=True)
+            R.to_parquet(out / f"dev_part_{os.environ['PART_NAME']}.parquet", index=False)
+            return 0
     R.to_parquet(out / "deviation_trials.parquet", index=False)
     real = R[R.case == "real"]
     inj = R[R.case != "real"]

@@ -1,0 +1,80 @@
+name: deviation-validation
+
+# Scores the course-deviation monitor on real tracking of the precise-orbit satellites,
+# with injected impulses: one parallel job per window, then a merge. Uses the cached 'predictor-data' (Actions cache).
+on:
+  workflow_dispatch:
+    inputs:
+      merge_run_id:
+        description: "only merge the per-window parts of an earlier run (its run id)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  window:
+    if: github.event.inputs.merge_run_id == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        w: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/predictor_data
+          key: predictor-data-
+          restore-keys: predictor-data-
+          fail-on-cache-miss: true
+      - name: Validate window
+        env:
+          DATA: /tmp/predictor_data
+          ONLY_WINDOWS: ${{ matrix.w }}
+          PART_NAME: w${{ matrix.w }}
+          OUT: /tmp/part
+          WORKERS: "4"
+        run: mkdir -p /tmp/part && python scripts/deviation_validation.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev-part-w${{ matrix.w }}
+          path: /tmp/part/dev_part_w${{ matrix.w }}.parquet
+          retention-days: 7
+
+  merge:
+    needs: window
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/parts
+          pattern: dev-part-*
+          run-id: ${{ github.event.inputs.merge_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Merge and summarise
+        env:
+          MERGE_ONLY: "1"
+          PARTS: /tmp/parts
+        run: python scripts/deviation_validation.py
+      - name: Commit
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/predictor
+          git diff --cached --quiet && exit 0
+          git commit -m "Deviation-monitor validation"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done

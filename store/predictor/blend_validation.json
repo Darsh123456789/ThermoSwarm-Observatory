@@ -1,0 +1,230 @@
+{
+ "pred_ml": {
+  "label": "operational (space weather known at prediction time, AI density)",
+  "samples": 366328,
+  "median_sgp4_km": 3.404984474182129,
+  "median_blend_km": 3.251549416818491,
+  "share_better_than_sgp4": 0.5950568889083008,
+  "median_ratio_to_sgp4": 0.9227249400481362,
+  "by_lead": [
+   {
+    "lb": "(0.0, 0.25]",
+    "sgp4_km": 0.5428000092506409,
+    "blend_km": 0.3162,
+    "share_better": 0.7436
+   },
+   {
+    "lb": "(0.25, 0.5]",
+    "sgp4_km": 0.5608000159263611,
+    "blend_km": 0.3682,
+    "share_better": 0.6975
+   },
+   {
+    "lb": "(0.5, 1.0]",
+    "sgp4_km": 0.6617000102996826,
+    "blend_km": 0.5504,
+    "share_better": 0.6159
+   },
+   {
+    "lb": "(1.0, 1.5]",
+    "sgp4_km": 0.9521999955177307,
+    "blend_km": 0.8807,
+    "share_better": 0.5947
+   },
+   {
+    "lb": "(1.5, 2.0]",
+    "sgp4_km": 1.3878999948501587,
+    "blend_km": 1.3173,
+    "share_better": 0.5748
+   },
+   {
+    "lb": "(2.0, 3.0]",
+    "sgp4_km": 2.4010000228881836,
+    "blend_km": 2.2859,
+    "share_better": 0.5838
+   },
+   {
+    "lb": "(3.0, 4.0]",
+    "sgp4_km": 4.6092000007629395,
+    "blend_km": 4.565,
+    "share_better": 0.5745
+   },
+   {
+    "lb": "(4.0, 5.0]",
+    "sgp4_km": 7.5503997802734375,
+    "blend_km": 7.403,
+    "share_better": 0.5856
+   },
+   {
+    "lb": "(5.0, 7.01]",
+    "sgp4_km": 13.017000198364258,
+    "blend_km": 13.1082,
+    "share_better": 0.5846
+   }
+  ],
+  "by_window": [
+   {
+    "window": "2024-05 G5 (Gannon)",
+    "kind": "storm",
+    "sgp4_km": 4.415200233459473,
+    "blend_km": 5.5555
+   },
+   {
+    "window": "2024-10 G4",
+    "kind": "storm",
+    "sgp4_km": 10.00879955291748,
+    "blend_km": 9.1921
+   },
+   {
+    "window": "2025-01 G4 (IV&V week)",
+    "kind": "storm",
+    "sgp4_km": 6.568600177764893,
+    "blend_km": 6.5931
+   },
+   {
+    "window": "2025-03 quiet",
+    "kind": "quiet",
+    "sgp4_km": 2.6607000827789307,
+    "blend_km": 2.0042
+   },
+   {
+    "window": "2025-06 G4",
+    "kind": "storm",
+    "sgp4_km": 2.186199903488159,
+    "blend_km": 1.9378
+   },
+   {
+    "window": "2025-08 quiet",
+    "kind": "quiet",
+    "sgp4_km": 1.28410005569458,
+    "blend_km": 1.1027
+   },
+   {
+    "window": "2025-11 G4",
+    "kind": "storm",
+    "sgp4_km": 5.992599964141846,
+    "blend_km": 6.7196
+   },
+   {
+    "window": "2026-02 quiet",
+    "kind": "quiet",
+    "sgp4_km": 4.010700225830078,
+    "blend_km": 3.6485
+   }
+  ]
+ },
+ "pred_obs": {
+  "label": "with perfect space-weather forecast (upper bound)",
+  "samples": 366328,
+  "median_sgp4_km": 3.404984474182129,
+  "median_blend_km": 2.7316532380541956,
+  "share_better_than_sgp4": 0.6317180231923304,
+  "median_ratio_to_sgp4": 0.7830932175692529,
+  "by_lead": [
+   {
+    "lb": "(0.0, 0.25]",
+    "sgp4_km": 0.5428000092506409,
+    "blend_km": 0.3147,
+    "share_better": 0.7576
+   },
+   {
+    "lb": "(0.25, 0.5]",
+    "sgp4_km": 0.5608000159263611,
+    "blend_km": 0.3591,
+    "share_better": 0.7021
+   },
+   {
+    "lb": "(0.5, 1.0]",
+    "sgp4_km": 0.6617000102996826,
+    "blend_km": 0.5199,
+    "share_better": 0.6387
+   },
+   {
+    "lb": "(1.0, 1.5]",
+    "sgp4_km": 0.9521999955177307,
+    "blend_km": 0.837,
+    "share_better": 0.6097
+   },
+   {
+    "lb": "(1.5, 2.0]",
+    "sgp4_km": 1.3878999948501587,
+    "blend_km": 1.2152,
+    "share_better": 0.6131
+   },
+   {
+    "lb": "(2.0, 3.0]",
+    "sgp4_km": 2.4010000228881836,
+    "blend_km": 2.1045,
+    "share_better": 0.6313
+   },
+   {
+    "lb": "(3.0, 4.0]",
+    "sgp4_km": 4.6092000007629395,
+    "blend_km": 3.7277,
+    "share_better": 0.6544
+   },
+   {
+    "lb": "(4.0, 5.0]",
+    "sgp4_km": 7.5503997802734375,
+    "blend_km": 6.8279,
+    "share_better": 0.6094
+   },
+   {
+    "lb": "(5.0, 7.01]",
+    "sgp4_km": 13.017000198364258,
+    "blend_km": 12.1624,
+    "share_better": 0.6158
+   }
+  ],
+  "by_window": [
+   {
+    "window": "2024-05 G5 (Gannon)",
+    "kind": "storm",
+    "sgp4_km": 4.415200233459473,
+    "blend_km": 4.95
+   },
+   {
+    "window": "2024-10 G4",
+    "kind": "storm",
+    "sgp4_km": 10.00879955291748,
+    "blend_km": 7.267
+   },
+   {
+    "window": "2025-01 G4 (IV&V week)",
+    "kind": "storm",
+    "sgp4_km": 6.568600177764893,
+    "blend_km": 4.4014
+   },
+   {
+    "window": "2025-03 quiet",
+    "kind": "quiet",
+    "sgp4_km": 2.6607000827789307,
+    "blend_km": 1.5423
+   },
+   {
+    "window": "2025-06 G4",
+    "kind": "storm",
+    "sgp4_km": 2.186199903488159,
+    "blend_km": 1.6817
+   },
+   {
+    "window": "2025-08 quiet",
+    "kind": "quiet",
+    "sgp4_km": 1.28410005569458,
+    "blend_km": 1.1104
+   },
+   {
+    "window": "2025-11 G4",
+    "kind": "storm",
+    "sgp4_km": 5.992599964141846,
+    "blend_km": 4.8663
+   },
+   {
+    "window": "2026-02 quiet",
+    "kind": "quiet",
+    "sgp4_km": 4.010700225830078,
+    "blend_km": 3.2279
+   }
+  ]
+ }
+}

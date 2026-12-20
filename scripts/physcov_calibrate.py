@@ -26,6 +26,13 @@ LEADS = [0, 0.5, 1, 2, 3, 5, 7.01]
 def load():
     E = pd.read_parquet(C.STORE / "predictor" / "predictor_errors.parquet")
     E = E[E.s_od_T.notna()].dropna(subset=["dT"]).reset_index(drop=True)
+    bf = C.STORE / "predictor" / "blend_errors.parquet"
+    if bf.exists():           # score the uncertainty of the final (blended) prediction
+        B = pd.read_parquet(bf)
+        E = E.merge(B[["sat", "epoch_jd", "lead_days", "dR_blend", "dT_blend", "dN_blend"]],
+                    on=["sat", "epoch_jd", "lead_days"], how="inner")
+        for c in "RTN":
+            E[f"d{c}"] = E[f"d{c}_blend"]
     for c in "RTN":
         E[f"s_phys_{c}"] = np.hypot(E[f"s_od_{c}"], E[f"s_rho_{c}"])
     return E
