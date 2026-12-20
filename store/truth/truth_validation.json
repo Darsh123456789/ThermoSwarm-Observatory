@@ -1,0 +1,919 @@
+{
+ "description": "Share of TRUE prediction errors (element set vs precise orbit) inside the daily system's 90% bounds (stratified error model x storm rule). Target 0.90 in every row.",
+ "windows": [
+  {
+   "label": "2024-05 G5 (Gannon)",
+   "epochs": [
+    "2024-05-06",
+    "2024-05-14"
+   ],
+   "kind": "storm"
+  },
+  {
+   "label": "2024-10 G4",
+   "epochs": [
+    "2024-10-06",
+    "2024-10-13"
+   ],
+   "kind": "storm"
+  },
+  {
+   "label": "2025-01 G4 (IV&V week)",
+   "epochs": [
+    "2024-12-30",
+    "2025-01-06"
+   ],
+   "kind": "storm"
+  },
+  {
+   "label": "2025-03 quiet",
+   "epochs": [
+    "2025-03-03",
+    "2025-03-10"
+   ],
+   "kind": "quiet"
+  },
+  {
+   "label": "2025-06 G4",
+   "epochs": [
+    "2025-05-30",
+    "2025-06-05"
+   ],
+   "kind": "storm"
+  },
+  {
+   "label": "2025-08 quiet",
+   "epochs": [
+    "2025-08-04",
+    "2025-08-11"
+   ],
+   "kind": "quiet"
+  },
+  {
+   "label": "2025-11 G4",
+   "epochs": [
+    "2025-11-09",
+    "2025-11-15"
+   ],
+   "kind": "storm"
+  },
+  {
+   "label": "2026-02 quiet",
+   "epochs": [
+    "2026-02-02",
+    "2026-02-09"
+   ],
+   "kind": "quiet"
+  }
+ ],
+ "sources": [
+  {
+   "window": "2024-05 G5 (Gannon)",
+   "sat": "Swarm A",
+   "status": "ok",
+   "truth_points": 46200,
+   "element_sets": 23,
+   "samples": 7728,
+   "truth_span": [
+    "2024-05-05 23:00:00",
+    "2024-05-21 23:59:30"
+   ]
+  },
+  {
+   "window": "2024-05 G5 (Gannon)",
+   "sat": "Swarm B",
+   "status": "ok",
+   "truth_points": 46200,
+   "element_sets": 24,
+   "samples": 8064,
+   "truth_span": [
+    "2024-05-05 23:00:00",
+    "2024-05-21 23:59:30"
+   ]
+  },
+  {
+   "window": "2024-05 G5 (Gannon)",
+   "sat": "Swarm C",
+   "status": "ok",
+   "truth_points": 46200,
+   "element_sets": 22,
+   "samples": 7392,
+   "truth_span": [
+    "2024-05-05 23:00:00",
+    "2024-05-21 23:59:30"
+   ]
+  },
+  {
+   "window": "2024-05 G5 (Gannon)",
+   "sat": "GRACE-FO 1",
+   "status": "ok",
+   "truth_points": 46200,
+   "element_sets": 23,
+   "samples": 7728,
+   "truth_span": [
+    "2024-05-05 23:00:00",
+    "2024-05-21 23:59:30"
+   ]
+  },
+  {
+   "window": "2024-05 G5 (Gannon)",
+   "sat": "Sentinel-1A",
+   "status": "ok",
+   "truth_points": 46200,
+   "element_sets": 43,
+   "samples": 14448,
+   "truth_span": [
+    "2024-05-05 23:00:02",
+    "2024-05-21 23:59:32"
+   ]
+  },
+  {
+   "window": "2024-05 G5 (Gannon)",
+   "sat": "Sentinel-1C",
+   "status": "no element sets"
+  },
+  {
+   "window": "2024-10 G4",
+   "sat": "Swarm A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 23,
+   "samples": 7728,
+   "truth_span": [
+    "2024-10-05 23:00:00",
+    "2024-10-20 23:59:30"
+   ]
+  },
+  {
+   "window": "2024-10 G4",
+   "sat": "Swarm B",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 21,
+   "samples": 7056,
+   "truth_span": [
+    "2024-10-05 23:00:00",
+    "2024-10-20 23:59:30"
+   ]
+  },
+  {
+   "window": "2024-10 G4",
+   "sat": "Swarm C",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 23,
+   "samples": 7728,
+   "truth_span": [
+    "2024-10-05 23:00:00",
+    "2024-10-20 23:59:30"
+   ]
+  },
+  {
+   "window": "2024-10 G4",
+   "sat": "GRACE-FO 1",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 22,
+   "samples": 7392,
+   "truth_span": [
+    "2024-10-05 23:00:00",
+    "2024-10-20 23:59:30"
+   ]
+  },
+  {
+   "window": "2024-10 G4",
+   "sat": "Sentinel-1A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 29,
+   "samples": 9744,
+   "truth_span": [
+    "2024-10-05 23:00:02",
+    "2024-10-20 23:59:32"
+   ]
+  },
+  {
+   "window": "2024-10 G4",
+   "sat": "Sentinel-1C",
+   "status": "no element sets"
+  },
+  {
+   "window": "2025-01 G4 (IV&V week)",
+   "sat": "Swarm A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 20,
+   "samples": 6720,
+   "truth_span": [
+    "2024-12-29 23:00:00",
+    "2025-01-13 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-01 G4 (IV&V week)",
+   "sat": "Swarm B",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 18,
+   "samples": 6048,
+   "truth_span": [
+    "2024-12-29 23:00:00",
+    "2025-01-13 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-01 G4 (IV&V week)",
+   "sat": "Swarm C",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 23,
+   "samples": 7728,
+   "truth_span": [
+    "2024-12-29 23:00:00",
+    "2025-01-13 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-01 G4 (IV&V week)",
+   "sat": "GRACE-FO 1",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 19,
+   "samples": 6384,
+   "truth_span": [
+    "2024-12-29 23:00:00",
+    "2025-01-13 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-01 G4 (IV&V week)",
+   "sat": "Sentinel-1A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 35,
+   "samples": 11760,
+   "truth_span": [
+    "2024-12-29 23:00:02",
+    "2025-01-13 23:59:32"
+   ]
+  },
+  {
+   "window": "2025-01 G4 (IV&V week)",
+   "sat": "Sentinel-1C",
+   "status": "truth has 0 points"
+  },
+  {
+   "window": "2025-03 quiet",
+   "sat": "Swarm A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 19,
+   "samples": 6384,
+   "truth_span": [
+    "2025-03-02 23:00:00",
+    "2025-03-17 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-03 quiet",
+   "sat": "Swarm B",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 22,
+   "samples": 7392,
+   "truth_span": [
+    "2025-03-02 23:00:00",
+    "2025-03-17 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-03 quiet",
+   "sat": "Swarm C",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 21,
+   "samples": 7056,
+   "truth_span": [
+    "2025-03-02 23:00:00",
+    "2025-03-17 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-03 quiet",
+   "sat": "GRACE-FO 1",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 21,
+   "samples": 7056,
+   "truth_span": [
+    "2025-03-02 23:00:00",
+    "2025-03-17 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-03 quiet",
+   "sat": "Sentinel-1A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 38,
+   "samples": 12768,
+   "truth_span": [
+    "2025-03-02 23:00:02",
+    "2025-03-17 23:59:32"
+   ]
+  },
+  {
+   "window": "2025-03 quiet",
+   "sat": "Sentinel-1C",
+   "status": "ok",
+   "truth_points": 20522,
+   "element_sets": 34,
+   "samples": 5120,
+   "truth_span": [
+    "2025-03-07 22:59:42",
+    "2025-03-17 23:59:42"
+   ]
+  },
+  {
+   "window": "2025-06 G4",
+   "sat": "Swarm A",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 18,
+   "samples": 6048,
+   "truth_span": [
+    "2025-05-29 23:00:00",
+    "2025-06-12 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-06 G4",
+   "sat": "Swarm B",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 17,
+   "samples": 5712,
+   "truth_span": [
+    "2025-05-29 23:00:00",
+    "2025-06-12 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-06 G4",
+   "sat": "Swarm C",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 18,
+   "samples": 6048,
+   "truth_span": [
+    "2025-05-29 23:00:00",
+    "2025-06-12 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-06 G4",
+   "sat": "GRACE-FO 1",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 16,
+   "samples": 5376,
+   "truth_span": [
+    "2025-05-29 23:00:00",
+    "2025-06-12 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-06 G4",
+   "sat": "Sentinel-1A",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 33,
+   "samples": 11088,
+   "truth_span": [
+    "2025-05-29 23:00:02",
+    "2025-06-12 23:59:32"
+   ]
+  },
+  {
+   "window": "2025-06 G4",
+   "sat": "Sentinel-1C",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 30,
+   "samples": 10080,
+   "truth_span": [
+    "2025-05-29 23:00:02",
+    "2025-06-12 23:59:32"
+   ]
+  },
+  {
+   "window": "2025-08 quiet",
+   "sat": "Swarm A",
+   "status": "truth failed: Server error. Or perhaps the request is invalid? Check the output of: print(request) and print(request._request.decode())"
+  },
+  {
+   "window": "2025-08 quiet",
+   "sat": "Swarm B",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 19,
+   "samples": 6384,
+   "truth_span": [
+    "2025-08-03 23:00:00",
+    "2025-08-18 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-08 quiet",
+   "sat": "Swarm C",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 19,
+   "samples": 6384,
+   "truth_span": [
+    "2025-08-03 23:00:00",
+    "2025-08-18 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-08 quiet",
+   "sat": "GRACE-FO 1",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 20,
+   "samples": 6720,
+   "truth_span": [
+    "2025-08-03 23:00:00",
+    "2025-08-18 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-08 quiet",
+   "sat": "Sentinel-1A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 33,
+   "samples": 11088,
+   "truth_span": [
+    "2025-08-03 23:00:02",
+    "2025-08-18 23:59:32"
+   ]
+  },
+  {
+   "window": "2025-08 quiet",
+   "sat": "Sentinel-1C",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 31,
+   "samples": 10416,
+   "truth_span": [
+    "2025-08-03 23:00:02",
+    "2025-08-18 23:59:32"
+   ]
+  },
+  {
+   "window": "2025-11 G4",
+   "sat": "Swarm A",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 14,
+   "samples": 4704,
+   "truth_span": [
+    "2025-11-08 23:00:00",
+    "2025-11-22 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-11 G4",
+   "sat": "Swarm B",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 14,
+   "samples": 4704,
+   "truth_span": [
+    "2025-11-08 23:00:00",
+    "2025-11-22 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-11 G4",
+   "sat": "Swarm C",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 14,
+   "samples": 4704,
+   "truth_span": [
+    "2025-11-08 23:00:00",
+    "2025-11-22 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-11 G4",
+   "sat": "GRACE-FO 1",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 16,
+   "samples": 5376,
+   "truth_span": [
+    "2025-11-08 23:00:00",
+    "2025-11-22 23:59:30"
+   ]
+  },
+  {
+   "window": "2025-11 G4",
+   "sat": "Sentinel-1A",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 17,
+   "samples": 5712,
+   "truth_span": [
+    "2025-11-08 23:00:02",
+    "2025-11-22 23:59:32"
+   ]
+  },
+  {
+   "window": "2025-11 G4",
+   "sat": "Sentinel-1C",
+   "status": "ok",
+   "truth_points": 40440,
+   "element_sets": 15,
+   "samples": 5040,
+   "truth_span": [
+    "2025-11-08 23:00:02",
+    "2025-11-22 23:59:32"
+   ]
+  },
+  {
+   "window": "2026-02 quiet",
+   "sat": "Swarm A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 40,
+   "samples": 13440,
+   "truth_span": [
+    "2026-02-01 23:00:00",
+    "2026-02-16 23:59:30"
+   ]
+  },
+  {
+   "window": "2026-02 quiet",
+   "sat": "Swarm B",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 39,
+   "samples": 13104,
+   "truth_span": [
+    "2026-02-01 23:00:00",
+    "2026-02-16 23:59:30"
+   ]
+  },
+  {
+   "window": "2026-02 quiet",
+   "sat": "Swarm C",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 40,
+   "samples": 13440,
+   "truth_span": [
+    "2026-02-01 23:00:00",
+    "2026-02-16 23:59:30"
+   ]
+  },
+  {
+   "window": "2026-02 quiet",
+   "sat": "GRACE-FO 1",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 40,
+   "samples": 13440,
+   "truth_span": [
+    "2026-02-01 23:00:00",
+    "2026-02-16 23:59:30"
+   ]
+  },
+  {
+   "window": "2026-02 quiet",
+   "sat": "Sentinel-1A",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 39,
+   "samples": 13104,
+   "truth_span": [
+    "2026-02-01 23:00:02",
+    "2026-02-16 23:59:32"
+   ]
+  },
+  {
+   "window": "2026-02 quiet",
+   "sat": "Sentinel-1C",
+   "status": "ok",
+   "truth_points": 43320,
+   "element_sets": 27,
+   "samples": 9072,
+   "truth_span": [
+    "2026-02-01 23:00:02",
+    "2026-02-16 23:59:32"
+   ]
+  }
+ ],
+ "samples": 360608,
+ "element_sets": 1091,
+ "coverage_all": {
+  "n": 360608,
+  "R": 0.9528,
+  "T": 0.9422,
+  "N": 0.9378
+ },
+ "coverage_without_storm_rule": {
+  "n": 360608,
+  "R": 0.9474,
+  "T": 0.921,
+  "N": 0.9365
+ },
+ "coverage_out_of_rule_fit_period": {
+  "n": 254768,
+  "R": 0.9502,
+  "T": 0.9462,
+  "N": 0.9368
+ },
+ "coverage_storm_crossed_out_of_fit": {
+  "n": 170109,
+  "R": 0.9651,
+  "T": 0.9556,
+  "N": 0.9662
+ },
+ "coverage_storm_crossed_without_rule_out_of_fit": {
+  "n": 170109,
+  "R": 0.9547,
+  "T": 0.916,
+  "N": 0.9638
+ },
+ "coverage_quiet": {
+  "n": 156770,
+  "R": 0.9333,
+  "T": 0.9278,
+  "N": 0.8995
+ },
+ "by_satellite": [
+  {
+   "sat": "GRACE-FO 1",
+   "n": 59472,
+   "R": 1.0,
+   "T": 1.0,
+   "N": 0.9806
+  },
+  {
+   "sat": "Sentinel-1A",
+   "n": 89712,
+   "R": 0.8838,
+   "T": 0.8655,
+   "N": 0.8645
+  },
+  {
+   "sat": "Sentinel-1C",
+   "n": 39728,
+   "R": 0.8341,
+   "T": 0.7789,
+   "N": 0.8717
+  },
+  {
+   "sat": "Swarm A",
+   "n": 52752,
+   "R": 0.9999,
+   "T": 1.0,
+   "N": 0.9741
+  },
+  {
+   "sat": "Swarm B",
+   "n": 58464,
+   "R": 1.0,
+   "T": 1.0,
+   "N": 0.9816
+  },
+  {
+   "sat": "Swarm C",
+   "n": 60480,
+   "R": 0.9999,
+   "T": 1.0,
+   "N": 0.9738
+  }
+ ],
+ "by_alt_band": [
+  {
+   "alt_band": "350-450 km",
+   "n": 69770,
+   "R": 1.0,
+   "T": 1.0,
+   "N": 0.9694
+  },
+  {
+   "alt_band": "450-550 km",
+   "n": 161398,
+   "R": 0.9999,
+   "T": 1.0,
+   "N": 0.9811
+  },
+  {
+   "alt_band": "550-700 km",
+   "n": 71274,
+   "R": 0.8942,
+   "T": 0.9547,
+   "N": 0.9137
+  },
+  {
+   "alt_band": "700-1000 km",
+   "n": 58166,
+   "R": 0.8371,
+   "T": 0.697,
+   "N": 0.809
+  }
+ ],
+ "by_lead": [
+  {
+   "lead_bin": "0-0.5 d",
+   "n": 25582,
+   "R": 0.7668,
+   "T": 0.826,
+   "N": 0.5763
+  },
+  {
+   "lead_bin": "0.5-1 d",
+   "n": 25561,
+   "R": 0.8522,
+   "T": 0.8993,
+   "N": 0.7864
+  },
+  {
+   "lead_bin": "1-2 d",
+   "n": 51151,
+   "R": 0.9355,
+   "T": 0.937,
+   "N": 0.9136
+  },
+  {
+   "lead_bin": "2-3 d",
+   "n": 51367,
+   "R": 0.9781,
+   "T": 0.9551,
+   "N": 0.9749
+  },
+  {
+   "lead_bin": "3-5 d",
+   "n": 103375,
+   "R": 0.9883,
+   "T": 0.9573,
+   "N": 0.9958
+  },
+  {
+   "lead_bin": "5-7.01 d",
+   "n": 103572,
+   "R": 0.9841,
+   "T": 0.9625,
+   "N": 1.0
+  }
+ ],
+ "by_window": [
+  {
+   "window": "2024-05 G5 (Gannon)",
+   "n": 45360,
+   "R": 0.9662,
+   "T": 0.9549,
+   "N": 0.9432
+  },
+  {
+   "window": "2024-10 G4",
+   "n": 39648,
+   "R": 0.9714,
+   "T": 0.9543,
+   "N": 0.9543
+  },
+  {
+   "window": "2025-01 G4 (IV&V week)",
+   "n": 38640,
+   "R": 0.9687,
+   "T": 0.945,
+   "N": 0.9469
+  },
+  {
+   "window": "2025-03 quiet",
+   "n": 45776,
+   "R": 0.908,
+   "T": 0.9063,
+   "N": 0.9413
+  },
+  {
+   "window": "2025-06 G4",
+   "n": 44352,
+   "R": 0.9524,
+   "T": 0.9648,
+   "N": 0.9217
+  },
+  {
+   "window": "2025-08 quiet",
+   "n": 40992,
+   "R": 0.9393,
+   "T": 0.9545,
+   "N": 0.9145
+  },
+  {
+   "window": "2025-11 G4",
+   "n": 30240,
+   "R": 0.9649,
+   "T": 0.9203,
+   "N": 0.9393
+  },
+  {
+   "window": "2026-02 quiet",
+   "n": 75600,
+   "R": 0.9566,
+   "T": 0.9372,
+   "N": 0.9405
+  }
+ ],
+ "median_abs_error_km": [
+  {
+   "lead_bin": "0-0.5 d",
+   "dR": 0.0756,
+   "dT": 0.5171,
+   "dN": 0.1222
+  },
+  {
+   "lead_bin": "0.5-1 d",
+   "dR": 0.0791,
+   "dT": 0.6376,
+   "dN": 0.1221
+  },
+  {
+   "lead_bin": "1-2 d",
+   "dR": 0.1085,
+   "dT": 1.1263,
+   "dN": 0.1234
+  },
+  {
+   "lead_bin": "2-3 d",
+   "dR": 0.1645,
+   "dT": 2.4254,
+   "dN": 0.1258
+  },
+  {
+   "lead_bin": "3-5 d",
+   "dR": 0.2579,
+   "dT": 5.9711,
+   "dN": 0.1328
+  },
+  {
+   "lead_bin": "5-7.01 d",
+   "dR": 0.388,
+   "dT": 13.1549,
+   "dN": 0.1432
+  }
+ ],
+ "proxy_vs_truth": {
+  "note": "90th percentile of |next-element-set difference| divided by that of |true error|, same element sets and times. Above 1: the proxy overstates error; below 1: it understates it.",
+  "by_lead": [
+   {
+    "lead_bin": "0-0.5 d",
+    "n": 534.0,
+    "R_q90_proxy_over_true": 0.283,
+    "T_q90_proxy_over_true": 0.451,
+    "N_q90_proxy_over_true": 0.086
+   },
+   {
+    "lead_bin": "0.5-1 d",
+    "n": 649.0,
+    "R_q90_proxy_over_true": 0.511,
+    "T_q90_proxy_over_true": 0.871,
+    "N_q90_proxy_over_true": 0.161
+   },
+   {
+    "lead_bin": "1-2 d",
+    "n": 1084.0,
+    "R_q90_proxy_over_true": 0.727,
+    "T_q90_proxy_over_true": 1.03,
+    "N_q90_proxy_over_true": 0.314
+   },
+   {
+    "lead_bin": "2-3 d",
+    "n": 917.0,
+    "R_q90_proxy_over_true": 0.836,
+    "T_q90_proxy_over_true": 0.948,
+    "N_q90_proxy_over_true": 0.434
+   },
+   {
+    "lead_bin": "3-5 d",
+    "n": 1336.0,
+    "R_q90_proxy_over_true": 0.886,
+    "T_q90_proxy_over_true": 0.978,
+    "N_q90_proxy_over_true": 0.659
+   },
+   {
+    "lead_bin": "5-7.01 d",
+    "n": 674.0,
+    "R_q90_proxy_over_true": 0.983,
+    "T_q90_proxy_over_true": 1.015,
+    "N_q90_proxy_over_true": 0.837
+   }
+  ],
+  "pairs": 5194
+ }
+}
