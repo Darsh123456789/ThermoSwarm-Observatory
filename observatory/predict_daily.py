@@ -179,6 +179,7 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     bfile = C.STORE / "predictor" / "blend.json"
     blend = Blend.from_json(bfile.read_text()) if bfile.exists() else Blend([1.0] * 9)
     pc_phys, sT1, sT2, miss_pred = [], [], [], []
+    n_rejected = 0
     for e, t in zip(sel.itertuples(), tca_jd):
         s1, p1, l1 = lookup(int(e.i), t)
         s2, p2, l2 = lookup(int(e.j), t)
@@ -188,6 +189,14 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
         c1 = np.diag((s1 * 1e3) ** 2)
         c2 = np.diag((s2 * 1e3) ** 2)
         # final Predictor positions: lead-dependent blend of the numerical prediction with SGP4
+        # a fit that disagrees wildly with the latest element set (new object, unmodelled manoeuvre,
+        # too few sets) is not trusted: no physics Pc for this event
+        if (np.linalg.norm(p1 - np.array(e.r1, float)) > 25.0 + 5 * s1[1]
+                or np.linalg.norm(p2 - np.array(e.r2, float)) > 25.0 + 5 * s2[1]
+                or max(s1[1], s2[1]) > 50.0):
+            pc_phys.append(np.nan), sT1.append(float(s1[1])), sT2.append(float(s2[1])), miss_pred.append(np.nan)
+            n_rejected += 1
+            continue
         p1 = blend.combine(p1, np.array(e.r1, float), l1)
         p2 = blend.combine(p2, np.array(e.r2, float), l2)
         r1, v1, r2, v2 = (np.array(x, float) * 1e3 for x in (p1, e.v1, p2, e.v2))
@@ -200,6 +209,7 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     ev = ev.merge(sel[["i", "j", "tca", "pc_phys", "sigT_phys_i_km", "sigT_phys_j_km", "miss_predictor_km"]],
                   on=["i", "j", "tca"], how="left")
     log["events_with_pc_phys"] = int(np.isfinite(sel.pc_phys).sum())
+    log["events_fit_rejected"] = n_rejected
     return ev, fits, log
 
 
