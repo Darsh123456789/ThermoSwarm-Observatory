@@ -432,6 +432,17 @@ def hbr_table():
             _HBR_TABLE = dict(zip(sv.catalog_num.astype(int), sv.HBR.astype(float)))
         except Exception:
             _HBR_TABLE = {}
+        # objects not in the official table: ESA DISCOS dimensions. The official radius equals half the
+        # largest dimension to within 11% (median ratio 0.899 on 15,997 objects in both), so DISCOS
+        # half-span / 0.899 keeps the two consistent.
+        try:
+            d = pd.read_parquet(C.STORE / "discos" / "discos_objects.parquet", columns=["satno", "span_m"])
+            d = d.dropna().drop_duplicates("satno")
+            for n, sp in zip(d.satno.astype(int), d.span_m.astype(float)):
+                if n not in _HBR_TABLE and 0.01 < sp < 200:
+                    _HBR_TABLE[n] = sp / 2 / 0.899
+        except Exception:
+            pass
     return _HBR_TABLE
 
 

@@ -434,3 +434,25 @@ def drivers_persistence(drivers_full, jd0):
     futd = pd.date_range(daily.index[-1] + pd.Timedelta("1D"), periods=12, freq="1D")
     daily = pd.concat([daily, pd.DataFrame({c: daily[c].iloc[-1] for c in daily.columns}, index=futd)])
     return Drivers(three, daily)
+
+
+_DISCOS = None
+
+
+def b_prior(norad, cd=2.2, log_sigma=0.6):
+    """Drag-coefficient prior B = Cd * A/m (m^2/kg) from ESA DISCOS mean cross-section and mass, or
+    None if the object has no DISCOS entry. log_sigma covers attitude and Cd uncertainty."""
+    global _DISCOS
+    if _DISCOS is None:
+        try:
+            import pandas as pd
+            from . import config as C
+            d = pd.read_parquet(C.STORE / "discos" / "discos_objects.parquet", columns=["satno", "area_to_mass"])
+            d = d.dropna().drop_duplicates("satno")
+            _DISCOS = dict(zip(d.satno.astype(int), d.area_to_mass.astype(float)))
+        except Exception:                                                # noqa: BLE001
+            _DISCOS = {}
+    am = _DISCOS.get(int(norad))
+    if am is None or not (1e-5 < am < 5):
+        return None, None
+    return cd * am, log_sigma
