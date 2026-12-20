@@ -36,7 +36,9 @@ SPAN = float(os.environ.get("SPAN_DAYS", "3"))
 STEP_MIN = 30
 PHYSCOV = os.environ.get("PHYSCOV", "1") == "1"
 ONLY_FCST = os.environ.get("ONLY_FCST", "0") == "1"      # SGP4 + Predictor with the SWPC forecast as issued
-SUFFIX = "_fcst" if ONLY_FCST else ""
+CAL = os.environ.get("FCST_CAL", "0") == "1"           # bias-corrected forecast + forecast-uncertainty term
+VNAME = "pred_fcst2" if CAL else "pred_fcst"
+SUFFIX = ("_fcst2" if CAL else "_fcst") if ONLY_FCST else ""
 _fc = ROOT / "store" / "drivers" / "swpc_kp_forecasts.csv"
 FCST = pd.read_csv(_fc, parse_dates=["issued", "valid"]) if _fc.exists() else None
 LEAD_EDGES = [0, 0.5, 1, 2, 3, 5, 7.01]
@@ -126,18 +128,28 @@ def run_one(args):
             if ONLY_FCST:
                 fit_info = {}
                 if FCST is not None and model is not None:
-                    drf = P.drivers_forecast(drv, jd0, FCST)
+                    if CAL:
+                        # forecast bias and uncertainty learned from forecasts outside this period
+                        tab = P.kp_forecast_errors(FCST, drv.three, exclude=(pd.Timestamp(win[1]) - pd.Timedelta("10D"),
+                                                                             pd.Timestamp(win[2]) + pd.Timedelta("10D")))
+                        drf = P.drivers_forecast_calibrated(drv, jd0, FCST, tab)
+                    else:
+                        drf = P.drivers_forecast(drv, jd0, FCST)
 
                     def fnf(env, model=model, dr=drf):
                         m_, lo_, hi_ = ml_multiplier(model, env, dr)
                         return m_, (hi_ - lo_) / (2 * 1.6448536)
                     ff = P.fit_orbit(lines, drf, span_days=SPAN, horizon_days=7.05, mult_fn=fnf)
                     tt, st = ff.predict((jq[-1] - jd0) * 86400 + 120, mult=ff.extra[0][None])
-                    out["pred_fcst"] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
+                    out[VNAME] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
                     fit_info = dict(B=ff.B, rms=ff.rms, n_obs=ff.n_obs, n_sets=ff.n_sets)
                     if PHYSCOV:
                         from observatory.physcov import uncertainty
-                        unc = uncertainty(ff, (jq - jd0) * 86400, sigma_ln=ff.extra[1], mult_nominal=ff.extra[0], n_ens=16)
+                        sig = ff.extra[1]
+                        if CAL:
+                            ref = Satrec.twoline2rv(e.TLE_LINE1, e.TLE_LINE2)
+                            sig = np.hypot(sig, P.storm_sigma_ln(ff.env, drf, ref))
+                        unc = uncertainty(ff, (jq - jd0) * 86400, sigma_ln=sig, mult_nominal=ff.extra[0], n_ens=16)
                 raise StopIteration
             for name, dr in (("pred_obs", drv), ("pred_persist", P.drivers_persistence(drv, jd0))):
                 fit = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05)
@@ -166,7 +178,7 @@ def run_one(args):
         except Exception as ex:                                          # noqa: BLE001
             log(sat, e.epoch, "fit failed:", str(ex)[:120])
             continue
-        final_variant = "pred_fcst" if "pred_fcst" in out else ("pred_ml" if "pred_ml" in out else "pred_persist")
+        final_variant = VNAME if VNAME in out else ("pred_ml" if "pred_ml" in out else "pred_persist")
         for name, rp in out.items():
             dR, dT, dN = errors_at(jq, rp, jd_t[sel], r_t[sel], v_t[sel])
             d = pd.DataFrame(dict(sat=sat, window=win[0], kind=win[3], variant=name,

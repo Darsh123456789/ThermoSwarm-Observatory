@@ -587,3 +587,89 @@ def drivers_forecast(drivers_full, jd0, forecasts):
     futd = daily.index >= t.floor("D")
     daily.loc[futd, "Ap"] = dap.reindex(daily.index[futd]).ffill().to_numpy()
     return Drivers(three, daily)
+
+
+LEAD_EDGES_H = [-12, 24, 48, 96]
+KP_EDGES = [-1, 3, 4, 5, 6, 10]
+
+
+def kp_forecast_errors(forecasts, three_obs, exclude=None):
+    """Error of the NOAA SWPC Kp forecast (observed - forecast) by lead time and forecast level:
+    mean (bias) and standard deviation per cell. exclude=(t0, t1): leave out forecasts valid in that
+    span (for honest scoring of a period). SWPC tends to over-forecast storms: at forecast Kp 5-6 the
+    observed Kp was lower by about 2 on average (2024-2026 archive)."""
+    import pandas as pd
+    f = forecasts.copy()
+    f["obs"] = three_obs.kp.reindex(pd.DatetimeIndex(f.valid)).to_numpy()
+    f = f.dropna(subset=["obs"])
+    if exclude is not None:
+        f = f[(f.valid < exclude[0]) | (f.valid > exclude[1])]
+    f["err"] = f.obs - f.kp_pred
+    f["li"] = np.digitize((f.valid - f.issued).dt.total_seconds() / 3600, LEAD_EDGES_H[1:-1])
+    f["ki"] = np.digitize(f.kp_pred, KP_EDGES[1:-1])
+    g = f.groupby(["li", "ki"]).err
+    t = pd.DataFrame(dict(n=g.size(), bias=g.mean(), sd=g.std())).reset_index()
+    t.loc[t.n < 30, "bias"] = t.loc[t.n < 30, "bias"] * t.loc[t.n < 30, "n"] / 30     # shrink sparse cells
+    t["sd"] = t.sd.fillna(2.0)
+    return t
+
+
+def _err_lookup(table, lead_h, kp):
+    li = np.digitize(lead_h, LEAD_EDGES_H[1:-1])
+    ki = np.digitize(kp, KP_EDGES[1:-1])
+    m = {(a, b): (c, d) for a, b, c, d in zip(table.li, table.ki, table.bias, table.sd)}
+    out = np.array([m.get((a, b), (0.0, 1.5)) for a, b in zip(np.atleast_1d(li), np.atleast_1d(ki))])
+    return out[:, 0], out[:, 1]
+
+
+def drivers_forecast_calibrated(drivers_full, jd0, forecasts, err_table):
+    """drivers_forecast with the SWPC Kp forecast corrected for its measured bias, and the forecast's
+    remaining uncertainty (sd of Kp) attached as .kp_sigma (pd.Series on the 3-h index; 0 for the past)."""
+    import pandas as pd
+    from .drivers import Drivers
+    d = drivers_forecast(drivers_full, jd0, forecasts)
+    t = pd.Timestamp((jd0 - 2440587.5) * 86400, unit="s")
+    three = d.three.copy()
+    fut = three.index > t.floor("3h")
+    lead_h = (three.index[fut] - t).total_seconds().to_numpy() / 3600
+    bias, sd = _err_lookup(err_table, np.minimum(lead_h, 95), three.kp.to_numpy()[fut])
+    kp = np.clip(three.kp.to_numpy()[fut] + bias, 0, 9)
+    three.loc[fut, "kp"] = kp
+    three.loc[fut, "ap"] = kp_to_ap(kp)
+    daily = d.daily.copy()
+    dap = three.ap.resample("1D").mean()
+    futd = daily.index >= t.floor("D")
+    daily.loc[futd, "Ap"] = dap.reindex(daily.index[futd]).ffill().to_numpy()
+    out = Drivers(three, daily)
+    sig = pd.Series(0.0, index=three.index)
+    sig[fut] = sd
+    out.kp_sigma = sig
+    out.t_pred = t
+    return out
+
+
+def storm_sigma_ln(env, drivers, ref_satrec):
+    """Log-density uncertainty along the environment grid that comes from the uncertainty of the Kp
+    forecast: NRLMSIS with the future Kp raised by 1.645 forecast-error standard deviations (measured
+    per lead time and forecast level), ln(rho_high / rho) / 1.645. Zero before the prediction time."""
+    import pandas as pd
+    from .drivers import Drivers
+    if not hasattr(drivers, "kp_sigma"):
+        return np.zeros(len(env.t))
+    three = drivers.three.copy()
+    fut = three.index > drivers.t_pred.floor("3h")
+    sd3 = drivers.kp_sigma.reindex(three.index).fillna(0).to_numpy()[fut]
+    # the storm side of the forecast error, through the full non-linear model: Kp raised by its 90%
+    # one-sided error (1.645 sd), converted back to a log-density standard deviation
+    kp = np.clip(three.kp.to_numpy()[fut] + 1.645 * sd3, 0, 9)
+    three.loc[fut, "kp"] = kp
+    three.loc[fut, "ap"] = kp_to_ap(kp)
+    daily = drivers.daily.copy()
+    dap = three.ap.resample("1D").mean()
+    futd = daily.index >= drivers.t_pred.floor("D")
+    daily.loc[futd, "Ap"] = dap.reindex(daily.index[futd]).ffill().to_numpy()
+    env_hi = Environment(env.jd0, env.t[0], env.t[-1] - GRID_S, ref_satrec, Drivers(three, daily))
+    n = min(len(env.t), len(env_hi.t))
+    sens = np.zeros(len(env.t))
+    sens[:n] = np.log(np.maximum(env_hi.env[:n, 0], 1e-30) / np.maximum(env.env[:n, 0], 1e-30))
+    return np.abs(sens) / 1.645 * (env.t > 0)
