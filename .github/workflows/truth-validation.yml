@@ -1,0 +1,45 @@
+name: truth-validation
+
+# Phase 2: element-set prediction errors against precise orbits (Swarm via VirES, GRACE-FO,
+# Sentinel-1 via Copernicus). Element sets stay on the runner; only numeric errors and coverage
+# statistics are committed (store/truth/).
+on:
+  workflow_dispatch:
+  push:
+    paths: [scripts/truth_validation.py, observatory/truth.py, .github/workflows/truth-validation.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spacetrack-jobs
+  cancel-in-progress: false
+
+jobs:
+  truth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt astropy viresclient pyarrow
+      - name: Compare element-set predictions with precise orbits
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+          SWARM_TOKEN: ${{ secrets.SWARM_TOKEN }}
+          COPERNICUS_USER: ${{ secrets.COPERNICUS_USER }}
+          COPERNICUS_PASS: ${{ secrets.COPERNICUS_PASS }}
+        run: python scripts/truth_validation.py
+      - name: Commit derived results
+        if: always()
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/truth || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Truth-orbit validation of the error model"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
