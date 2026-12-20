@@ -1,0 +1,42 @@
+name: density-data
+
+# Phase 3a: in-situ densities (CHAMP, GRACE, GRACE-FO, Swarm A/B/C via ESA VirES) with NRLMSIS 2.1
+# and drivers, one parquet per satellite, stored as assets of the release 'density-data'
+# (ESA open data; attribution in the release notes).
+on:
+  workflow_dispatch:
+  push:
+    paths: [scripts/density_dataset.py, .github/workflows/density-data.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        sat: [CHAMP, GRACE-A, GRACE-FO-1, Swarm-A, Swarm-B, Swarm-C]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt viresclient
+      - name: Download densities and add MSIS
+        env:
+          SWARM_TOKEN: ${{ secrets.SWARM_TOKEN }}
+          DENSITY_OUT: /tmp/density
+        run: python scripts/density_dataset.py ${{ matrix.sat }}
+      - name: Upload to release density-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view density-data -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create density-data -R "$GITHUB_REPOSITORY" --title "In-situ thermosphere densities" \
+              --notes "Neutral densities from ESA Swarm DISC / TU Delft accelerometer and POD processing (CHAMP, GRACE, GRACE-FO, Swarm), accessed through ESA VirES, resampled to 5 minutes, with NRLMSIS 2.1 and GFZ Kp/F10.7 drivers. Contains ESA data; see ESA's Earth Observation data policy."
+          gh release upload density-data /tmp/density/${{ matrix.sat }}.parquet -R "$GITHUB_REPOSITORY" --clobber
