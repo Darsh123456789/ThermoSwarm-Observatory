@@ -6,7 +6,7 @@ name: density-train
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["density-data"]
+    workflows: ["density-data", "catalogue-ratio"]
     types: [completed]
   push:
     paths: [scripts/density_train.py, observatory/density_ml.py]

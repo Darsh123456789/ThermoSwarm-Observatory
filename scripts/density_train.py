@@ -28,6 +28,7 @@ from observatory.drivers import parse_gfz                                 # noqa
 
 GFZ_ALL = "https://kp.gfz.de/app/files/Kp_ap_Ap_SN_F107_since_1932.txt"
 OUT = ROOT / "store" / "density"
+MIN_CAT_TRAIN = 20000
 TRAIN_SATS = ["CHAMP", "GRACE-A", "Swarm-A", "Swarm-C"]
 HELD_OUT_SATS = ["GRACE-FO-1", "Swarm-B"]
 STORMS = {"2024-05 G5": ("2024-05-08", "2024-05-16"), "2024-10 G4": ("2024-10-08", "2024-10-14"),
@@ -46,6 +47,41 @@ def kp_class(k):
 
 def alt_class(a):
     return np.digitize(a, [350, 400, 450, 500, 550])
+
+
+def catalogue_experiment(d, X, cat_path):
+    """Does the catalogue's live decay signal improve the model? Same rows, same splits, the model
+    trained twice: without and with the causal catalogue nowcast at the satellite's altitude."""
+    cat = pd.read_parquet(cat_path)
+    cat["key_t"] = pd.to_datetime(cat.t)
+    band = (np.floor((d.alt_km.astype(float) - 250) / 25) * 25 + 250).astype(int)
+    key = pd.DataFrame(dict(key_t=d.t.dt.floor("3h"), band_lo_km=band))
+    j = key.merge(cat[["key_t", "band_lo_km", "R_med", "R_q25", "R_q75", "n"]], on=["key_t", "band_lo_km"], how="left")
+    Xc = X.copy()
+    Xc["cat_lnR"] = np.log(j.R_med.to_numpy())
+    Xc["cat_spread"] = np.log(j.R_q75.to_numpy() / j.R_q25.to_numpy())
+    Xc["cat_n"] = j.n.to_numpy()
+    have = np.isfinite(Xc.cat_lnR.to_numpy())
+    t = d.t
+    tr = (d.sat.isin(TRAIN_SATS) & (t < "2024-01-01")).to_numpy() & have
+    ca = (d.sat.isin(TRAIN_SATS) & (t >= "2024-01-01") & (t < "2025-01-01")).to_numpy() & have
+    te_sat = d.sat.isin(HELD_OUT_SATS).to_numpy() & have
+    te_fut = (t >= "2025-01-01").to_numpy() & have
+    if tr.sum() < MIN_CAT_TRAIN or ca.sum() < MIN_CAT_TRAIN // 10:
+        return dict(skipped=f"too few rows with the catalogue signal (train {int(tr.sum())}, calibration {int(ca.sum())})")
+    y = d.y.to_numpy()
+    m0 = DensityModel.fit(X[tr], y[tr], X[ca], y[ca], nthread=os.cpu_count() or 4)
+    m1 = DensityModel.fit(Xc[tr], y[tr], Xc[ca], y[ca], nthread=os.cpu_count() or 4)
+    p0, l0, h0 = m0.predict(X)
+    p1, l1, h1 = m1.predict(Xc)
+    storm = (d.kp_max24 >= 4.67).to_numpy()
+    out = dict(rows_with_signal=int(have.sum()), train=int(tr.sum()), calibration=int(ca.sum()))
+    for name, mk in (("held_out_satellites", te_sat), ("held_out_satellites_storm", te_sat & storm),
+                     ("future_2025_on", te_fut), ("future_2025_on_storm", te_fut & storm)):
+        if mk.sum():
+            out[name] = dict(msis=scores(y[mk], np.zeros(mk.sum())), ml=scores(y[mk], p0[mk], l0[mk], h0[mk]),
+                             ml_plus_catalogue=scores(y[mk], p1[mk], l1[mk], h1[mk]))
+    return out
 
 
 def main():
@@ -123,6 +159,10 @@ def main():
         tr = pd.concat(tracks)
         tr["rho_ml"] = tr.msis * np.exp(tr.ml)
         tr[["storm", "sat", "unseen", "t", "rho", "msis", "rho_ml", "lo", "hi"]].to_csv(OUT / "storm_tracks.csv", index=False, float_format="%.5g")
+    cat_path = OUT / "catalogue_ratio_bands.parquet"
+    if cat_path.exists():
+        res["catalogue_assimilation"] = catalogue_experiment(d, X, cat_path)
+        (OUT / "density_model_eval.json").write_text(json.dumps(res, indent=1, default=float))
     hs = res["held_out_satellites"]
     log("held-out satellites: MSIS rms", round(hs["msis"]["rms"], 3), "ML rms", round(hs["thermoswarm_ml"]["rms"], 3),
         "coverage", round(hs["thermoswarm_ml"]["coverage90"], 3))
