@@ -1,0 +1,571 @@
+{
+ "day": "2026-12-20",
+ "satellites": 11964,
+ "by_file": {
+  "intelsat": {
+   "n": 121,
+   "median_3d_km": 14.904,
+   "p90_3d_km": 48.237,
+   "median_abs_T_km": 9.947,
+   "departed": 20
+  },
+  "iridium": {
+   "n": 80,
+   "median_3d_km": 0.58,
+   "p90_3d_km": 1.353,
+   "median_abs_T_km": 0.576,
+   "departed": 0
+  },
+  "kuiper": {
+   "n": 391,
+   "median_3d_km": 5.274,
+   "p90_3d_km": 41.371,
+   "median_abs_T_km": 5.268,
+   "departed": 202
+  },
+  "oneweb": {
+   "n": 651,
+   "median_3d_km": 0.909,
+   "p90_3d_km": 1.919,
+   "median_abs_T_km": 0.908,
+   "departed": 5
+  },
+  "orbcomm": {
+   "n": 7,
+   "median_3d_km": 0.255,
+   "p90_3d_km": 0.419,
+   "median_abs_T_km": 0.239,
+   "departed": 0
+  },
+  "planet": {
+   "n": 97,
+   "median_3d_km": 9.733,
+   "p90_3d_km": 65.026,
+   "median_abs_T_km": 9.728,
+   "departed": 60
+  },
+  "ses": {
+   "n": 68,
+   "median_3d_km": 0.807,
+   "p90_3d_km": 7.127,
+   "median_abs_T_km": 0.781,
+   "departed": 12
+  },
+  "starlink": {
+   "n": 10535,
+   "median_3d_km": 6.152,
+   "p90_3d_km": 22.598,
+   "median_abs_T_km": 6.141,
+   "departed": 6029
+  },
+  "telesat": {
+   "n": 14,
+   "median_3d_km": 3.563,
+   "p90_3d_km": 12.262,
+   "median_abs_T_km": 3.488,
+   "departed": 5
+  }
+ },
+ "departures": [
+  {
+   "file": "kuiper",
+   "norad": 69767,
+   "name": 11939,
+   "dR_km": -60.505,
+   "dT_km": 970.728,
+   "dN_km": 1.208,
+   "d3_km": 972.613,
+   "age_gap_d": -1.94
+  },
+  {
+   "file": "oneweb",
+   "norad": 49310,
+   "name": 10884,
+   "dR_km": -29.143,
+   "dT_km": -671.068,
+   "dN_km": 5.343,
+   "d3_km": 671.722,
+   "age_gap_d": 0.061
+  },
+  {
+   "file": "oneweb",
+   "norad": 55817,
+   "name": 11095,
+   "dR_km": -30.098,
+   "dT_km": 666.556,
+   "dN_km": -5.391,
+   "d3_km": 667.257,
+   "age_gap_d": -0.176
+  },
+  {
+   "file": "starlink",
+   "norad": 60069,
+   "name": 4758,
+   "dR_km": -18.165,
+   "dT_km": 536.18,
+   "dN_km": 0.812,
+   "d3_km": 536.488,
+   "age_gap_d": -1.143
+  },
+  {
+   "file": "starlink",
+   "norad": 53467,
+   "name": 1561,
+   "dR_km": -30.643,
+   "dT_km": 495.784,
+   "dN_km": 0.365,
+   "d3_km": 496.73,
+   "age_gap_d": 0.947
+  },
+  {
+   "file": "starlink",
+   "norad": 60116,
+   "name": 4787,
+   "dR_km": -12.361,
+   "dT_km": 463.9,
+   "dN_km": 0.835,
+   "d3_km": 464.066,
+   "age_gap_d": -1.056
+  },
+  {
+   "file": "starlink",
+   "norad": 57843,
+   "name": 3320,
+   "dR_km": -12.763,
+   "dT_km": -456.13,
+   "dN_km": -1.345,
+   "d3_km": 456.31,
+   "age_gap_d": -0.275
+  },
+  {
+   "file": "kuiper",
+   "norad": 68596,
+   "name": 11803,
+   "dR_km": -18.268,
+   "dT_km": -440.128,
+   "dN_km": -0.28,
+   "d3_km": 440.507,
+   "age_gap_d": -1.232
+  },
+  {
+   "file": "starlink",
+   "norad": 57413,
+   "name": 3110,
+   "dR_km": -29.859,
+   "dT_km": 392.318,
+   "dN_km": 2.58,
+   "d3_km": 393.461,
+   "age_gap_d": 0.784
+  },
+  {
+   "file": "planet",
+   "norad": 60517,
+   "name": 11216,
+   "dR_km": -13.043,
+   "dT_km": -367.715,
+   "dN_km": 0.227,
+   "d3_km": 367.947,
+   "age_gap_d": -1.5
+  },
+  {
+   "file": "kuiper",
+   "norad": 68574,
+   "name": 11781,
+   "dR_km": -13.347,
+   "dT_km": -351.25,
+   "dN_km": -0.302,
+   "d3_km": 351.504,
+   "age_gap_d": -0.962
+  },
+  {
+   "file": "starlink",
+   "norad": 67098,
+   "name": 8757,
+   "dR_km": -4.158,
+   "dT_km": 318.475,
+   "dN_km": 0.073,
+   "d3_km": 318.502,
+   "age_gap_d": -0.883
+  },
+  {
+   "file": "starlink",
+   "norad": 59947,
+   "name": 4693,
+   "dR_km": -4.395,
+   "dT_km": 305.278,
+   "dN_km": 0.516,
+   "d3_km": 305.311,
+   "age_gap_d": -0.545
+  },
+  {
+   "file": "starlink",
+   "norad": 65458,
+   "name": 7623,
+   "dR_km": 0.101,
+   "dT_km": 258.728,
+   "dN_km": 0.408,
+   "d3_km": 258.729,
+   "age_gap_d": -0.757
+  },
+  {
+   "file": "starlink",
+   "norad": 64446,
+   "name": 7036,
+   "dR_km": -2.381,
+   "dT_km": 252.386,
+   "dN_km": 0.508,
+   "d3_km": 252.397,
+   "age_gap_d": -1.173
+  },
+  {
+   "file": "planet",
+   "norad": 60514,
+   "name": 11214,
+   "dR_km": -1.796,
+   "dT_km": 242.964,
+   "dN_km": 0.079,
+   "d3_km": 242.971,
+   "age_gap_d": -1.22
+  },
+  {
+   "file": "planet",
+   "norad": 60495,
+   "name": 11207,
+   "dR_km": -1.111,
+   "dT_km": 215.977,
+   "dN_km": 0.144,
+   "d3_km": 215.98,
+   "age_gap_d": -1.142
+  },
+  {
+   "file": "starlink",
+   "norad": 60040,
+   "name": 4731,
+   "dR_km": -1.48,
+   "dT_km": 213.9,
+   "dN_km": 0.38,
+   "d3_km": 213.905,
+   "age_gap_d": -0.293
+  },
+  {
+   "file": "starlink",
+   "norad": 60070,
+   "name": 4759,
+   "dR_km": -1.836,
+   "dT_km": 213.017,
+   "dN_km": 0.429,
+   "d3_km": 213.026,
+   "age_gap_d": -0.288
+  },
+  {
+   "file": "kuiper",
+   "norad": 69269,
+   "name": 11872,
+   "dR_km": -0.375,
+   "dT_km": 208.929,
+   "dN_km": 0.446,
+   "d3_km": 208.929,
+   "age_gap_d": -1.033
+  },
+  {
+   "file": "starlink",
+   "norad": 60117,
+   "name": 4788,
+   "dR_km": -1.498,
+   "dT_km": 203.606,
+   "dN_km": 0.488,
+   "d3_km": 203.613,
+   "age_gap_d": -0.408
+  },
+  {
+   "file": "planet",
+   "norad": 60488,
+   "name": 11204,
+   "dR_km": -5.152,
+   "dT_km": -191.515,
+   "dN_km": 0.188,
+   "d3_km": 191.584,
+   "age_gap_d": -0.975
+  },
+  {
+   "file": "starlink",
+   "norad": 55948,
+   "name": 2439,
+   "dR_km": -0.116,
+   "dT_km": 185.746,
+   "dN_km": 0.039,
+   "d3_km": 185.746,
+   "age_gap_d": -1.003
+  },
+  {
+   "file": "starlink",
+   "norad": 60148,
+   "name": 4816,
+   "dR_km": -5.793,
+   "dT_km": -183.173,
+   "dN_km": -0.069,
+   "d3_km": 183.265,
+   "age_gap_d": -0.616
+  },
+  {
+   "file": "starlink",
+   "norad": 52372,
+   "name": 1058,
+   "dR_km": -2.491,
+   "dT_km": 169.9,
+   "dN_km": 0.715,
+   "d3_km": 169.92,
+   "age_gap_d": -0.971
+  },
+  {
+   "file": "kuiper",
+   "norad": 64523,
+   "name": 11622,
+   "dR_km": -5.212,
+   "dT_km": -169.267,
+   "dN_km": -0.174,
+   "d3_km": 169.348,
+   "age_gap_d": -0.692
+  },
+  {
+   "file": "starlink",
+   "norad": 62012,
+   "name": 5415,
+   "dR_km": -6.032,
+   "dT_km": -164.604,
+   "dN_km": -0.122,
+   "d3_km": 164.714,
+   "age_gap_d": -0.684
+  },
+  {
+   "file": "planet",
+   "norad": 58296,
+   "name": 11198,
+   "dR_km": -3.995,
+   "dT_km": -164.107,
+   "dN_km": -0.07,
+   "d3_km": 164.156,
+   "age_gap_d": -1.393
+  },
+  {
+   "file": "starlink",
+   "norad": 60731,
+   "name": 5031,
+   "dR_km": 2.391,
+   "dT_km": 161.388,
+   "dN_km": 0.501,
+   "d3_km": 161.406,
+   "age_gap_d": -0.459
+  },
+  {
+   "file": "kuiper",
+   "norad": 65140,
+   "name": 11657,
+   "dR_km": -4.059,
+   "dT_km": -157.709,
+   "dN_km": 0.049,
+   "d3_km": 157.761,
+   "age_gap_d": -0.916
+  },
+  {
+   "file": "starlink",
+   "norad": 56809,
+   "name": 2827,
+   "dR_km": -0.418,
+   "dT_km": 156.422,
+   "dN_km": 0.021,
+   "d3_km": 156.423,
+   "age_gap_d": -0.754
+  },
+  {
+   "file": "starlink",
+   "norad": 53923,
+   "name": 1846,
+   "dR_km": -2.752,
+   "dT_km": -147.465,
+   "dN_km": -0.121,
+   "d3_km": 147.49,
+   "age_gap_d": -0.288
+  },
+  {
+   "file": "kuiper",
+   "norad": 64828,
+   "name": 11637,
+   "dR_km": -3.652,
+   "dT_km": -129.601,
+   "dN_km": -0.21,
+   "d3_km": 129.652,
+   "age_gap_d": -0.694
+  },
+  {
+   "file": "kuiper",
+   "norad": 65141,
+   "name": 11658,
+   "dR_km": 0.145,
+   "dT_km": 124.695,
+   "dN_km": 0.074,
+   "d3_km": 124.696,
+   "age_gap_d": -1.159
+  },
+  {
+   "file": "starlink",
+   "norad": 52334,
+   "name": 1024,
+   "dR_km": -0.177,
+   "dT_km": 124.466,
+   "dN_km": 0.366,
+   "d3_km": 124.467,
+   "age_gap_d": -0.069
+  },
+  {
+   "file": "starlink",
+   "norad": 61524,
+   "name": 5171,
+   "dR_km": -0.164,
+   "dT_km": -124.35,
+   "dN_km": 0.248,
+   "d3_km": 124.35,
+   "age_gap_d": -0.415
+  },
+  {
+   "file": "starlink",
+   "norad": 56781,
+   "name": 2802,
+   "dR_km": 0.57,
+   "dT_km": 119.831,
+   "dN_km": 0.062,
+   "d3_km": 119.832,
+   "age_gap_d": -0.62
+  },
+  {
+   "file": "kuiper",
+   "norad": 64833,
+   "name": 11642,
+   "dR_km": 0.568,
+   "dT_km": 118.582,
+   "dN_km": 0.277,
+   "d3_km": 118.584,
+   "age_gap_d": -1.126
+  },
+  {
+   "file": "kuiper",
+   "norad": 68874,
+   "name": 11819,
+   "dR_km": 1.449,
+   "dT_km": 116.61,
+   "dN_km": 0.023,
+   "d3_km": 116.619,
+   "age_gap_d": -0.693
+  },
+  {
+   "file": "kuiper",
+   "norad": 68597,
+   "name": 11804,
+   "dR_km": -3.304,
+   "dT_km": -112.27,
+   "dN_km": -0.268,
+   "d3_km": 112.319,
+   "age_gap_d": -0.627
+  },
+  {
+   "file": "starlink",
+   "norad": 65345,
+   "name": 7514,
+   "dR_km": 0.564,
+   "dT_km": 109.349,
+   "dN_km": 0.368,
+   "d3_km": 109.351,
+   "age_gap_d": -0.897
+  },
+  {
+   "file": "starlink",
+   "norad": 68015,
+   "name": 9384,
+   "dR_km": -1.84,
+   "dT_km": -106.619,
+   "dN_km": 0.085,
+   "d3_km": 106.635,
+   "age_gap_d": -1.382
+  },
+  {
+   "file": "starlink",
+   "norad": 59952,
+   "name": 4697,
+   "dR_km": 3.024,
+   "dT_km": 105.239,
+   "dN_km": 0.913,
+   "d3_km": 105.286,
+   "age_gap_d": -0.444
+  },
+  {
+   "file": "starlink",
+   "norad": 56457,
+   "name": 2676,
+   "dR_km": 0.508,
+   "dT_km": 104.569,
+   "dN_km": -0.164,
+   "d3_km": 104.571,
+   "age_gap_d": -0.494
+  },
+  {
+   "file": "starlink",
+   "norad": 68016,
+   "name": 9385,
+   "dR_km": -1.604,
+   "dT_km": -102.635,
+   "dN_km": -0.051,
+   "d3_km": 102.648,
+   "age_gap_d": -1.407
+  },
+  {
+   "file": "kuiper",
+   "norad": 65957,
+   "name": 11707,
+   "dR_km": 1.154,
+   "dT_km": 99.904,
+   "dN_km": 0.448,
+   "d3_km": 99.912,
+   "age_gap_d": -0.762
+  },
+  {
+   "file": "kuiper",
+   "norad": 64511,
+   "name": 11611,
+   "dR_km": 0.413,
+   "dT_km": 99.755,
+   "dN_km": -0.023,
+   "d3_km": 99.755,
+   "age_gap_d": -1.057
+  },
+  {
+   "file": "starlink",
+   "norad": 61538,
+   "name": 5184,
+   "dR_km": 1.267,
+   "dT_km": 98.848,
+   "dN_km": 0.394,
+   "d3_km": 98.857,
+   "age_gap_d": -0.427
+  },
+  {
+   "file": "starlink",
+   "norad": 61056,
+   "name": 5103,
+   "dR_km": 0.29,
+   "dT_km": 97.758,
+   "dN_km": 0.424,
+   "d3_km": 97.759,
+   "age_gap_d": -0.917
+  },
+  {
+   "file": "kuiper",
+   "norad": 68583,
+   "name": 11790,
+   "dR_km": 0.19,
+   "dT_km": 96.133,
+   "dN_km": 0.287,
+   "d3_km": 96.133,
+   "age_gap_d": -1.329
+  }
+ ]
+}
