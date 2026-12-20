@@ -1,0 +1,38 @@
+{
+ "meta": {
+  "features": [
+   "alt_km",
+   "sin_lat",
+   "cos_lat",
+   "lat_abs",
+   "sin_lst",
+   "cos_lst",
+   "sin_doy",
+   "cos_doy",
+   "f107",
+   "f107a",
+   "df107",
+   "kp",
+   "kp_max24",
+   "ap24",
+   "ap_3h",
+   "ap_6h",
+   "ap_9h",
+   "ap_12h",
+   "ap_mean12",
+   "ap_mean48",
+   "ap_mean96",
+   "ap_int_decay",
+   "h_since_storm",
+   "sza_proxy"
+  ],
+  "rounds": {
+   "0.05": 208,
+   "0.5": 202,
+   "0.95": 380
+  }
+ },
+ "conformal": {
+  "q90": 0.029314479032365427
+ }
+}
