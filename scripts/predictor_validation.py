@@ -11,6 +11,8 @@ Variants
                 the best a perfect space-weather forecast could do)
   pred_persist  Predictor, space weather held at its value at prediction time (no forecast; honest)
   pred_ml       Predictor with the AI density correction (median), persistence drivers   [if a model exists]
+  pred_fcst     Predictor with the AI density and the NOAA SWPC 3-day Kp forecast as issued at the time
+                (ONLY_FCST=1 computes just this variant and SGP4)
 
 Input: $DATA (the release 'predictor-data'). Output: $OUT/predictor_errors.parquet and
 $OUT/predictor_validation.json.
@@ -33,6 +35,10 @@ from observatory.drivers import Drivers, parse_gfz                       # noqa:
 SPAN = float(os.environ.get("SPAN_DAYS", "3"))
 STEP_MIN = 30
 PHYSCOV = os.environ.get("PHYSCOV", "1") == "1"
+ONLY_FCST = os.environ.get("ONLY_FCST", "0") == "1"      # SGP4 + Predictor with the SWPC forecast as issued
+SUFFIX = "_fcst" if ONLY_FCST else ""
+_fc = ROOT / "store" / "drivers" / "swpc_kp_forecasts.csv"
+FCST = pd.read_csv(_fc, parse_dates=["issued", "valid"]) if _fc.exists() else None
 LEAD_EDGES = [0, 0.5, 1, 2, 3, 5, 7.01]
 WINDOWS = None
 
@@ -117,6 +123,22 @@ def run_one(args):
         rp[err != 0] = np.nan
         out["sgp4"] = rp
         try:
+            if ONLY_FCST:
+                fit_info = {}
+                if FCST is not None and model is not None:
+                    drf = P.drivers_forecast(drv, jd0, FCST)
+
+                    def fnf(env, model=model, dr=drf):
+                        m_, lo_, hi_ = ml_multiplier(model, env, dr)
+                        return m_, (hi_ - lo_) / (2 * 1.6448536)
+                    ff = P.fit_orbit(lines, drf, span_days=SPAN, horizon_days=7.05, mult_fn=fnf)
+                    tt, st = ff.predict((jq[-1] - jd0) * 86400 + 120, mult=ff.extra[0][None])
+                    out["pred_fcst"] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
+                    fit_info = dict(B=ff.B, rms=ff.rms, n_obs=ff.n_obs, n_sets=ff.n_sets)
+                    if PHYSCOV:
+                        from observatory.physcov import uncertainty
+                        unc = uncertainty(ff, (jq - jd0) * 86400, sigma_ln=ff.extra[1], mult_nominal=ff.extra[0], n_ens=16)
+                raise StopIteration
             for name, dr in (("pred_obs", drv), ("pred_persist", P.drivers_persistence(drv, jd0))):
                 fit = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05)
                 tt, st = fit.predict((jq[-1] - jd0) * 86400 + 120)
@@ -139,10 +161,12 @@ def run_one(args):
                         u = uncertainty(final_fit, (jq - jd0) * 86400, sigma_ln=sig_ln,
                                         mult_nominal=None if mult is None else mult, n_ens=16)
                         unc = u
+        except StopIteration:
+            pass
         except Exception as ex:                                          # noqa: BLE001
             log(sat, e.epoch, "fit failed:", str(ex)[:120])
             continue
-        final_variant = "pred_ml" if "pred_ml" in out else "pred_persist"
+        final_variant = "pred_fcst" if "pred_fcst" in out else ("pred_ml" if "pred_ml" in out else "pred_persist")
         for name, rp in out.items():
             dR, dT, dN = errors_at(jq, rp, jd_t[sel], r_t[sel], v_t[sel])
             d = pd.DataFrame(dict(sat=sat, window=win[0], kind=win[3], variant=name,
@@ -220,10 +244,10 @@ def main():
             E.to_parquet(out / f"part_{os.environ['PART_NAME']}.parquet", index=False)
             log("part written", len(E))
             return 0
-    E.astype({c: "float32" for c in ("lead_days", "dR", "dT", "dN", "alt_km")}).to_parquet(out / "predictor_errors.parquet", index=False)
+    E.astype({c: "float32" for c in ("lead_days", "dR", "dT", "dN", "alt_km")}).to_parquet(out / f"predictor_errors{SUFFIX}.parquet", index=False)
     res = summarise(E)
     res["span_days"] = SPAN
-    (out / "predictor_validation.json").write_text(json.dumps(res, indent=1, default=float))
+    (out / f"predictor_validation{SUFFIX}.json").write_text(json.dumps(res, indent=1, default=float))
     log(json.dumps(res.get("paired_vs_sgp4", {}), indent=1))
 
 

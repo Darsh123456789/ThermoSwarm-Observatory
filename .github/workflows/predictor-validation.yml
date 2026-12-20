@@ -5,6 +5,10 @@ name: predictor-validation
 on:
   workflow_dispatch:
     inputs:
+      only_fcst:
+        description: "1 = score only SGP4 and the forecast-driven Predictor"
+        required: false
+        default: "0"
       merge_run_id:
         description: "only merge the per-window parts of an earlier run (its run id)"
         required: false
@@ -42,6 +46,7 @@ jobs:
           PART_NAME: w${{ matrix.w }}
           OUT: /tmp/part
           WORKERS: "4"
+          ONLY_FCST: ${{ github.event.inputs.only_fcst }}
         run: mkdir -p /tmp/part && python scripts/predictor_validation.py
       - uses: actions/upload-artifact@v4
         with:
@@ -68,6 +73,7 @@ jobs:
       - name: Merge and summarise
         env:
           MERGE_ONLY: "1"
+          ONLY_FCST: ${{ github.event.inputs.only_fcst }}
           PARTS: /tmp/parts
         run: python scripts/predictor_validation.py
       - name: Commit

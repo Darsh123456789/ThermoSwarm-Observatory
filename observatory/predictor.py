@@ -546,3 +546,44 @@ def b_prior(norad, cd=2.2, log_sigma=0.6):
     if am is None or not (1e-5 < am < 5):
         return None, None
     return cd * am, log_sigma
+
+
+_KP_AP = (np.array([0, 1/3, 2/3, 1, 4/3, 5/3, 2, 7/3, 8/3, 3, 10/3, 11/3, 4, 13/3, 14/3, 5, 16/3, 17/3, 6,
+                    19/3, 20/3, 7, 22/3, 23/3, 8, 25/3, 26/3, 9]),
+          np.array([0, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 22, 27, 32, 39, 48, 56, 67, 80, 94, 111, 132, 154,
+                    179, 207, 236, 300, 400], float))
+
+
+def kp_to_ap(kp):
+    return np.interp(np.asarray(kp, float), *_KP_AP)
+
+
+def drivers_forecast(drivers_full, jd0, forecasts):
+    """Space-weather drivers as a forecaster had them at jd0: observed history up to jd0, then the
+    latest NOAA SWPC 3-day Kp forecast issued before jd0 (3-hourly), its last value held beyond its
+    end; F10.7 held at its last value. forecasts: DataFrame(issued, valid, kp_pred). Falls back to
+    persistence when no forecast was issued in the previous 36 h."""
+    import pandas as pd
+    from .drivers import Drivers
+    base = drivers_persistence(drivers_full, jd0)
+    t = pd.Timestamp((jd0 - 2440587.5) * 86400, unit="s")
+    f = forecasts[(forecasts.issued <= t) & (forecasts.issued > t - pd.Timedelta("36h"))]
+    if f.empty:
+        return base
+    f = f[f.issued == f.issued.max()].sort_values("valid")
+    f = f[f.valid + pd.Timedelta("3h") > t]
+    if f.empty:
+        return base
+    three = base.three.copy()
+    fut = three.index > t.floor("3h")
+    e0 = pd.Timestamp("2000-01-01")
+    xq = (three.index[fut] - e0).total_seconds().to_numpy()
+    xf = (pd.DatetimeIndex(f.valid) - e0).total_seconds().to_numpy()
+    kp = f.kp_pred.to_numpy()[np.clip(np.searchsorted(xf, xq, side="right") - 1, 0, len(xf) - 1)]   # 3-h blocks
+    three.loc[fut, "kp"] = kp
+    three.loc[fut, "ap"] = kp_to_ap(kp)
+    daily = base.daily.copy()
+    dap = three.ap.resample("1D").mean()
+    futd = daily.index >= t.floor("D")
+    daily.loc[futd, "Ap"] = dap.reindex(daily.index[futd]).ffill().to_numpy()
+    return Drivers(three, daily)
