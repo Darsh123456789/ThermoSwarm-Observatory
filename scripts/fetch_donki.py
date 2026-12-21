@@ -14,36 +14,47 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = "https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/WSAEnlilSimulations"
 
 
+def fetch_range(a, b):
+    for k in range(3):
+        try:
+            r = requests.get(URL, params=dict(startDate=a, endDate=b), timeout=150)
+            r.raise_for_status()
+            return r.json() if r.text.strip() else []
+        except Exception as ex:                                          # noqa: BLE001
+            print("retry", a, ex, flush=True)
+            time.sleep(15)
+    return None
+
+
 def main():
-    start = int(sys.argv[1]) if len(sys.argv) > 1 else 2013
-    rows = []
-    for y in range(start, pd.Timestamp.now().year + 1):
-        for a, b in ((f"{y}-01-01", f"{y}-06-30"), (f"{y}-07-01", f"{y}-12-31")):
-            for k in range(4):
-                try:
-                    r = requests.get(URL, params=dict(startDate=a, endDate=b), timeout=300)
-                    r.raise_for_status()
-                    sims = r.json() if r.text.strip() else []
-                    break
-                except Exception as ex:                                  # noqa: BLE001
-                    print("retry", a, ex)
-                    time.sleep(10)
-                    sims = []
-            for s in sims:
-                speed = max([c.get("speed") or 0 for c in (s.get("cmeInputs") or [])] or [0])
-                base = dict(sim_id=s.get("simulationID"), completed=s.get("modelCompletionTime"),
-                            arrival=s.get("estimatedShockArrivalTime"), duration_h=s.get("estimatedDuration"),
-                            kp_18=s.get("kp_18"), kp_90=s.get("kp_90"), kp_135=s.get("kp_135"), kp_180=s.get("kp_180"),
-                            glancing=s.get("isEarthGB"), speed=speed)
-                rows.append(base)
-            print(a, len(sims), flush=True)
-            time.sleep(2)
+    """Monthly requests. With no argument: the last 60 days, merged into the existing file."""
+    out = ROOT / "store" / "drivers" / "donki_enlil.csv"
+    full = len(sys.argv) > 1
+    start = pd.Timestamp(f"{sys.argv[1]}-01-01") if full else pd.Timestamp.now().normalize() - pd.Timedelta("60D")
+    months = pd.date_range(start.to_period("M").to_timestamp(), pd.Timestamp.now(), freq="MS")
+    rows, failed = [], []
+    for m0 in months:
+        a, b = m0.strftime("%Y-%m-%d"), (m0 + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
+        sims = fetch_range(a, b)
+        if sims is None:
+            failed.append(a)
+            continue
+        for s in sims:
+            speed = max([c.get("speed") or 0 for c in (s.get("cmeInputs") or [])] or [0])
+            rows.append(dict(sim_id=s.get("simulationID"), completed=s.get("modelCompletionTime"),
+                             arrival=s.get("estimatedShockArrivalTime"), duration_h=s.get("estimatedDuration"),
+                             kp_18=s.get("kp_18"), kp_90=s.get("kp_90"), kp_135=s.get("kp_135"), kp_180=s.get("kp_180"),
+                             glancing=s.get("isEarthGB"), speed=speed))
+        print(a, len(sims), flush=True)
+        time.sleep(1)
     d = pd.DataFrame(rows)
-    d = d[d.arrival.notna() & d.completed.notna()]
-    out = ROOT / "store" / "drivers"
-    out.mkdir(parents=True, exist_ok=True)
-    d.to_csv(out / "donki_enlil.csv", index=False)
-    print("simulations with an Earth arrival", len(d))
+    if len(d):
+        d = d[d.arrival.notna() & d.completed.notna()]
+    if out.exists():
+        d = pd.concat([pd.read_csv(out), d]).drop_duplicates("sim_id", keep="last")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    d.to_csv(out, index=False)
+    print("simulations with an Earth arrival", len(d), "failed months", failed)
 
 
 if __name__ == "__main__":
