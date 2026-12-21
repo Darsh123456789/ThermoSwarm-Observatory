@@ -24,7 +24,7 @@ LEADS = [0, 0.5, 1, 2, 3, 5, 7.01]
 
 
 def load():
-    ff = next((C.STORE / "predictor" / n for n in ("predictor_errors_fcst2.parquet", "predictor_errors_fcst.parquet")
+    ff = next((C.STORE / "predictor" / n for n in ("predictor_errors_fcst.parquet", "predictor_errors_fcst2.parquet")
                if (C.STORE / "predictor" / n).exists()), C.STORE / "predictor" / "predictor_errors.parquet")
     E = pd.read_parquet(ff)
     E = E[E.s_od_T.notna()].dropna(subset=["dT"]).reset_index(drop=True)
