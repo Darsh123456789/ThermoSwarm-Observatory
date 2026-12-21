@@ -1,6 +1,6 @@
-"""Probe Space-Track 'public files' for operator ephemerides (e.g. SpaceX Starlink, with covariance,
-72 h ahead, three updates a day): list the folders, count the files, and keep the names and the
-header of one sample file. Writes store/resources/publicfiles_probe.json (no ephemeris data)."""
+"""Probe Space-Track 'public files' for operator ephemerides (SpaceX Starlink with covariance,
+Amazon Kuiper, NASA JSC): list folders, list the files of each, and keep the header of one sample
+file per folder. Writes store/resources/publicfiles_probe.json (names and headers only)."""
 import json
 import sys
 from pathlib import Path
@@ -10,41 +10,45 @@ sys.path.insert(0, str(ROOT))
 from observatory.spacetrack import BASE, SpaceTrack                      # noqa: E402
 
 
+def j(r):
+    try:
+        return r.json()
+    except Exception:                                                    # noqa: BLE001
+        return r.text[:3000]
+
+
 def main():
     st = SpaceTrack()
     st._login()
-    out = {}
-    r = st.s.get(f"{BASE}/publicfiles/query/class/dirs", timeout=300)
-    out["dirs_status"] = r.status_code
-    try:
-        dirs = r.json()
-    except Exception:                                                    # noqa: BLE001
-        dirs = r.text[:2000]
-    out["dirs"] = dirs
-    r = st.s.get(f"{BASE}/publicfiles/query/class/files", timeout=600)
-    out["files_status"] = r.status_code
-    try:
-        files = r.json()
-    except Exception:                                                    # noqa: BLE001
-        files = []
-        out["files_text"] = r.text[:2000]
-    out["n_files"] = len(files) if isinstance(files, list) else None
-    if isinstance(files, list) and files:
-        out["file_record_keys"] = list(files[0].keys()) if isinstance(files[0], dict) else None
-        names = [f.get("name") or f.get("FILE_NAME") or str(f) for f in files] if isinstance(files[0], dict) else [str(f) for f in files]
-        star = [n for n in names if "STARLINK" in n.upper() or "SPACEX" in n.upper()]
-        out["n_starlink"] = len(star)
-        out["starlink_examples"] = star[:15]
-        out["other_examples"] = [n for n in names if n not in star][:40]
-        if star:
-            q = st.s.get(f"{BASE}/publicfiles/query/class/download", params={"name": star[0]}, timeout=600)
-            out["sample_status"] = q.status_code
-            txt = q.content[:200000].decode("utf-8", "replace")
-            out["sample_head"] = txt[:3000]
-            out["sample_lines"] = txt.count("\n")
+    out = {"dirs": j(st.s.get(f"{BASE}/publicfiles/query/class/dirs", timeout=300))}
+    for path in ("publicfiles/query/class/files", "publicfiles/query/class/loadpublicdata"):
+        r = st.s.get(f"{BASE}/{path}", timeout=600)
+        v = j(r)
+        out[path] = dict(status=r.status_code, type=type(v).__name__,
+                         sample=(v[:5] if isinstance(v, list) else (dict(list(v.items())[:5]) if isinstance(v, dict) else v[:1500])),
+                         n=len(v) if hasattr(v, "__len__") else None)
+    for d in (out["dirs"] if isinstance(out["dirs"], list) else []):
+        r = st.s.get(f"{BASE}/publicfiles/query/class/files/folder/{d}", timeout=600)
+        v = j(r)
+        rec = dict(status=r.status_code, type=type(v).__name__, n=len(v) if hasattr(v, "__len__") else None)
+        names = []
+        if isinstance(v, list):
+            names = [x.get("name") if isinstance(x, dict) else str(x) for x in v]
+            rec["keys"] = list(v[0].keys()) if v and isinstance(v[0], dict) else None
+            rec["first"] = v[:3]
+        elif isinstance(v, dict):
+            rec["keys"] = list(v)[:10]
+        else:
+            rec["text"] = v[:800]
+        rec["examples"] = names[:20]
+        if names:
+            q = st.s.get(f"{BASE}/publicfiles/query/class/download", params={"name": f"{d}/{names[0]}"}, timeout=600)
+            rec["download_status"] = q.status_code
+            rec["sample_head"] = q.content[:2500].decode("utf-8", "replace")
+        out[d] = rec
     (ROOT / "store" / "resources").mkdir(parents=True, exist_ok=True)
     (ROOT / "store" / "resources" / "publicfiles_probe.json").write_text(json.dumps(out, indent=1, default=str)[:400000])
-    print({k: v for k, v in out.items() if k not in ("dirs", "sample_head", "other_examples", "starlink_examples")})
+    print(json.dumps(out, default=str)[:3000])
 
 
 if __name__ == "__main__":
