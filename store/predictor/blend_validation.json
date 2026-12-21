@@ -1,65 +1,65 @@
 {
- "pred_fcst": {
-  "label": "operational: AI density + NOAA SWPC 3-day Kp forecast as issued",
+ "pred_fcst2+pred_fcst": {
+  "label": "operational: AI density + NOAA Kp forecast, bias-corrected and as issued, blended with SGP4",
   "samples": 366328,
   "median_sgp4_km": 3.404984474182129,
-  "median_blend_km": 3.066091126452377,
-  "share_better_than_sgp4": 0.6344969535498242,
-  "median_ratio_to_sgp4": 0.8706277332189503,
+  "median_blend_km": 3.0154940627758364,
+  "share_better_than_sgp4": 0.5971369919853247,
+  "median_ratio_to_sgp4": 0.8747341507731485,
   "by_lead": [
    {
     "lb": "(0.0, 0.25]",
     "sgp4_km": 0.5428000092506409,
-    "blend_km": 0.3153,
-    "share_better": 0.7482
+    "blend_km": 0.3149,
+    "share_better": 0.7465
    },
    {
     "lb": "(0.25, 0.5]",
     "sgp4_km": 0.5608000159263611,
-    "blend_km": 0.3656,
-    "share_better": 0.7068
+    "blend_km": 0.3632,
+    "share_better": 0.7001
    },
    {
     "lb": "(0.5, 1.0]",
     "sgp4_km": 0.6617000102996826,
-    "blend_km": 0.5335,
-    "share_better": 0.6367
+    "blend_km": 0.5264,
+    "share_better": 0.6483
    },
    {
     "lb": "(1.0, 1.5]",
     "sgp4_km": 0.9521999955177307,
-    "blend_km": 0.8515,
-    "share_better": 0.6065
+    "blend_km": 0.8342,
+    "share_better": 0.6051
    },
    {
     "lb": "(1.5, 2.0]",
     "sgp4_km": 1.3878999948501587,
-    "blend_km": 1.2544,
-    "share_better": 0.609
+    "blend_km": 1.2864,
+    "share_better": 0.6034
    },
    {
     "lb": "(2.0, 3.0]",
     "sgp4_km": 2.4010000228881836,
-    "blend_km": 2.2487,
-    "share_better": 0.6181
+    "blend_km": 2.264,
+    "share_better": 0.6102
    },
    {
     "lb": "(3.0, 4.0]",
     "sgp4_km": 4.6092000007629395,
-    "blend_km": 4.2153,
-    "share_better": 0.6282
+    "blend_km": 4.2511,
+    "share_better": 0.6176
    },
    {
     "lb": "(4.0, 5.0]",
     "sgp4_km": 7.5503997802734375,
-    "blend_km": 6.4799,
-    "share_better": 0.6386
+    "blend_km": 7.2211,
+    "share_better": 0.5692
    },
    {
     "lb": "(5.0, 7.01]",
     "sgp4_km": 13.017000198364258,
-    "blend_km": 11.2424,
-    "share_better": 0.6334
+    "blend_km": 13.8293,
+    "share_better": 0.5471
    }
   ],
   "by_window": [
@@ -67,49 +67,49 @@
     "window": "2024-05 G5 (Gannon)",
     "kind": "storm",
     "sgp4_km": 4.415200233459473,
-    "blend_km": 4.7556
+    "blend_km": 4.4978
    },
    {
     "window": "2024-10 G4",
     "kind": "storm",
     "sgp4_km": 10.00879955291748,
-    "blend_km": 8.7844
+    "blend_km": 9.2576
    },
    {
     "window": "2025-01 G4 (IV&V week)",
     "kind": "storm",
     "sgp4_km": 6.568600177764893,
-    "blend_km": 5.9688
+    "blend_km": 5.4336
    },
    {
     "window": "2025-03 quiet",
     "kind": "quiet",
     "sgp4_km": 2.6607000827789307,
-    "blend_km": 2.1151
+    "blend_km": 1.8602
    },
    {
     "window": "2025-06 G4",
     "kind": "storm",
     "sgp4_km": 2.186199903488159,
-    "blend_km": 1.9583
+    "blend_km": 1.7339
    },
    {
     "window": "2025-08 quiet",
     "kind": "quiet",
     "sgp4_km": 1.28410005569458,
-    "blend_km": 1.1017
+    "blend_km": 1.083
    },
    {
     "window": "2025-11 G4",
     "kind": "storm",
     "sgp4_km": 5.992599964141846,
-    "blend_km": 5.6612
+    "blend_km": 5.2848
    },
    {
     "window": "2026-02 quiet",
     "kind": "quiet",
     "sgp4_km": 4.010700225830078,
-    "blend_km": 3.3105
+    "blend_km": 3.288
    }
   ],
   "by_kind_lead": [
@@ -117,101 +117,408 @@
     "kind": "quiet",
     "lb2": "(0.0, 1.0]",
     "sgp4_km": 0.5608999729156494,
-    "blend_km": 0.3898
+    "blend_km": 0.3862
    },
    {
     "kind": "quiet",
     "lb2": "(1.0, 3.0]",
     "sgp4_km": 1.2230000495910645,
-    "blend_km": 1.0943
+    "blend_km": 1.0911
    },
    {
     "kind": "quiet",
     "lb2": "(3.0, 7.01]",
     "sgp4_km": 6.043399810791016,
-    "blend_km": 4.7546
+    "blend_km": 5.5633
    },
    {
     "kind": "storm",
     "lb2": "(0.0, 1.0]",
     "sgp4_km": 0.6335999965667725,
-    "blend_km": 0.444
+    "blend_km": 0.4427
    },
    {
     "kind": "storm",
     "lb2": "(1.0, 3.0]",
     "sgp4_km": 2.0362000465393066,
-    "blend_km": 1.9308
+    "blend_km": 1.9349
    },
    {
     "kind": "storm",
     "lb2": "(3.0, 7.01]",
     "sgp4_km": 12.838199615478516,
-    "blend_km": 12.1642
+    "blend_km": 11.8186
    }
-  ]
+  ],
+  "mean_ratio_over_leads": 0.8566880564865654
+ },
+ "pred_fcst2": {
+  "label": "AI density + NOAA Kp forecast corrected for its measured bias",
+  "samples": 366328,
+  "median_sgp4_km": 3.404984474182129,
+  "median_blend_km": 3.005085244089986,
+  "share_better_than_sgp4": 0.5999759778122339,
+  "median_ratio_to_sgp4": 0.87172809550054,
+  "by_lead": [
+   {
+    "lb": "(0.0, 0.25]",
+    "sgp4_km": 0.5428000092506409,
+    "blend_km": 0.3146,
+    "share_better": 0.7466
+   },
+   {
+    "lb": "(0.25, 0.5]",
+    "sgp4_km": 0.5608000159263611,
+    "blend_km": 0.3625,
+    "share_better": 0.7011
+   },
+   {
+    "lb": "(0.5, 1.0]",
+    "sgp4_km": 0.6617000102996826,
+    "blend_km": 0.5264,
+    "share_better": 0.6483
+   },
+   {
+    "lb": "(1.0, 1.5]",
+    "sgp4_km": 0.9521999955177307,
+    "blend_km": 0.8293,
+    "share_better": 0.6084
+   },
+   {
+    "lb": "(1.5, 2.0]",
+    "sgp4_km": 1.3878999948501587,
+    "blend_km": 1.2818,
+    "share_better": 0.6014
+   },
+   {
+    "lb": "(2.0, 3.0]",
+    "sgp4_km": 2.4010000228881836,
+    "blend_km": 2.2642,
+    "share_better": 0.6144
+   },
+   {
+    "lb": "(3.0, 4.0]",
+    "sgp4_km": 4.6092000007629395,
+    "blend_km": 4.2511,
+    "share_better": 0.6176
+   },
+   {
+    "lb": "(4.0, 5.0]",
+    "sgp4_km": 7.5503997802734375,
+    "blend_km": 7.207,
+    "share_better": 0.5703
+   },
+   {
+    "lb": "(5.0, 7.01]",
+    "sgp4_km": 13.017000198364258,
+    "blend_km": 13.7662,
+    "share_better": 0.5539
+   }
+  ],
+  "by_window": [
+   {
+    "window": "2024-05 G5 (Gannon)",
+    "kind": "storm",
+    "sgp4_km": 4.415200233459473,
+    "blend_km": 4.5128
+   },
+   {
+    "window": "2024-10 G4",
+    "kind": "storm",
+    "sgp4_km": 10.00879955291748,
+    "blend_km": 9.2267
+   },
+   {
+    "window": "2025-01 G4 (IV&V week)",
+    "kind": "storm",
+    "sgp4_km": 6.568600177764893,
+    "blend_km": 5.223
+   },
+   {
+    "window": "2025-03 quiet",
+    "kind": "quiet",
+    "sgp4_km": 2.6607000827789307,
+    "blend_km": 1.855
+   },
+   {
+    "window": "2025-06 G4",
+    "kind": "storm",
+    "sgp4_km": 2.186199903488159,
+    "blend_km": 1.737
+   },
+   {
+    "window": "2025-08 quiet",
+    "kind": "quiet",
+    "sgp4_km": 1.28410005569458,
+    "blend_km": 1.0857
+   },
+   {
+    "window": "2025-11 G4",
+    "kind": "storm",
+    "sgp4_km": 5.992599964141846,
+    "blend_km": 5.3073
+   },
+   {
+    "window": "2026-02 quiet",
+    "kind": "quiet",
+    "sgp4_km": 4.010700225830078,
+    "blend_km": 3.2736
+   }
+  ],
+  "by_kind_lead": [
+   {
+    "kind": "quiet",
+    "lb2": "(0.0, 1.0]",
+    "sgp4_km": 0.5608999729156494,
+    "blend_km": 0.3856
+   },
+   {
+    "kind": "quiet",
+    "lb2": "(1.0, 3.0]",
+    "sgp4_km": 1.2230000495910645,
+    "blend_km": 1.0888
+   },
+   {
+    "kind": "quiet",
+    "lb2": "(3.0, 7.01]",
+    "sgp4_km": 6.043399810791016,
+    "blend_km": 5.5606
+   },
+   {
+    "kind": "storm",
+    "lb2": "(0.0, 1.0]",
+    "sgp4_km": 0.6335999965667725,
+    "blend_km": 0.4426
+   },
+   {
+    "kind": "storm",
+    "lb2": "(1.0, 3.0]",
+    "sgp4_km": 2.0362000465393066,
+    "blend_km": 1.9513
+   },
+   {
+    "kind": "storm",
+    "lb2": "(3.0, 7.01]",
+    "sgp4_km": 12.838199615478516,
+    "blend_km": 11.7761
+   }
+  ],
+  "mean_ratio_over_leads": 0.8548235158937593
+ },
+ "pred_fcst": {
+  "label": "AI density + NOAA SWPC 3-day Kp forecast as issued",
+  "samples": 366328,
+  "median_sgp4_km": 3.404984474182129,
+  "median_blend_km": 3.054978536754734,
+  "share_better_than_sgp4": 0.6322039265357822,
+  "median_ratio_to_sgp4": 0.8682065749358222,
+  "by_lead": [
+   {
+    "lb": "(0.0, 0.25]",
+    "sgp4_km": 0.5428000092506409,
+    "blend_km": 0.3148,
+    "share_better": 0.7458
+   },
+   {
+    "lb": "(0.25, 0.5]",
+    "sgp4_km": 0.5608000159263611,
+    "blend_km": 0.366,
+    "share_better": 0.6998
+   },
+   {
+    "lb": "(0.5, 1.0]",
+    "sgp4_km": 0.6617000102996826,
+    "blend_km": 0.5298,
+    "share_better": 0.6422
+   },
+   {
+    "lb": "(1.0, 1.5]",
+    "sgp4_km": 0.9521999955177307,
+    "blend_km": 0.8411,
+    "share_better": 0.6042
+   },
+   {
+    "lb": "(1.5, 2.0]",
+    "sgp4_km": 1.3878999948501587,
+    "blend_km": 1.2613,
+    "share_better": 0.6101
+   },
+   {
+    "lb": "(2.0, 3.0]",
+    "sgp4_km": 2.4010000228881836,
+    "blend_km": 2.2495,
+    "share_better": 0.6148
+   },
+   {
+    "lb": "(3.0, 4.0]",
+    "sgp4_km": 4.6092000007629395,
+    "blend_km": 4.2219,
+    "share_better": 0.6287
+   },
+   {
+    "lb": "(4.0, 5.0]",
+    "sgp4_km": 7.5503997802734375,
+    "blend_km": 6.4543,
+    "share_better": 0.6337
+   },
+   {
+    "lb": "(5.0, 7.01]",
+    "sgp4_km": 13.017000198364258,
+    "blend_km": 11.2302,
+    "share_better": 0.6294
+   }
+  ],
+  "by_window": [
+   {
+    "window": "2024-05 G5 (Gannon)",
+    "kind": "storm",
+    "sgp4_km": 4.415200233459473,
+    "blend_km": 4.7336
+   },
+   {
+    "window": "2024-10 G4",
+    "kind": "storm",
+    "sgp4_km": 10.00879955291748,
+    "blend_km": 8.89
+   },
+   {
+    "window": "2025-01 G4 (IV&V week)",
+    "kind": "storm",
+    "sgp4_km": 6.568600177764893,
+    "blend_km": 5.848
+   },
+   {
+    "window": "2025-03 quiet",
+    "kind": "quiet",
+    "sgp4_km": 2.6607000827789307,
+    "blend_km": 2.1617
+   },
+   {
+    "window": "2025-06 G4",
+    "kind": "storm",
+    "sgp4_km": 2.186199903488159,
+    "blend_km": 1.9223
+   },
+   {
+    "window": "2025-08 quiet",
+    "kind": "quiet",
+    "sgp4_km": 1.28410005569458,
+    "blend_km": 1.0791
+   },
+   {
+    "window": "2025-11 G4",
+    "kind": "storm",
+    "sgp4_km": 5.992599964141846,
+    "blend_km": 5.625
+   },
+   {
+    "window": "2026-02 quiet",
+    "kind": "quiet",
+    "sgp4_km": 4.010700225830078,
+    "blend_km": 3.3109
+   }
+  ],
+  "by_kind_lead": [
+   {
+    "kind": "quiet",
+    "lb2": "(0.0, 1.0]",
+    "sgp4_km": 0.5608999729156494,
+    "blend_km": 0.3884
+   },
+   {
+    "kind": "quiet",
+    "lb2": "(1.0, 3.0]",
+    "sgp4_km": 1.2230000495910645,
+    "blend_km": 1.0983
+   },
+   {
+    "kind": "quiet",
+    "lb2": "(3.0, 7.01]",
+    "sgp4_km": 6.043399810791016,
+    "blend_km": 4.7626
+   },
+   {
+    "kind": "storm",
+    "lb2": "(0.0, 1.0]",
+    "sgp4_km": 0.6335999965667725,
+    "blend_km": 0.4453
+   },
+   {
+    "kind": "storm",
+    "lb2": "(1.0, 3.0]",
+    "sgp4_km": 2.0362000465393066,
+    "blend_km": 1.9221
+   },
+   {
+    "kind": "storm",
+    "lb2": "(3.0, 7.01]",
+    "sgp4_km": 12.838199615478516,
+    "blend_km": 12.119
+   }
+  ],
+  "mean_ratio_over_leads": 0.821759089578089
  },
  "pred_ml": {
   "label": "AI density, space weather held at its value at prediction time",
   "samples": 366328,
   "median_sgp4_km": 3.404984474182129,
-  "median_blend_km": 3.251549416818491,
-  "share_better_than_sgp4": 0.5950568889083008,
-  "median_ratio_to_sgp4": 0.9227249400481362,
+  "median_blend_km": 3.2337125288492006,
+  "share_better_than_sgp4": 0.5950104824092071,
+  "median_ratio_to_sgp4": 0.9210998536710667,
   "by_lead": [
    {
     "lb": "(0.0, 0.25]",
     "sgp4_km": 0.5428000092506409,
-    "blend_km": 0.3162,
-    "share_better": 0.7436
+    "blend_km": 0.3151,
+    "share_better": 0.7424
    },
    {
     "lb": "(0.25, 0.5]",
     "sgp4_km": 0.5608000159263611,
-    "blend_km": 0.3682,
-    "share_better": 0.6975
+    "blend_km": 0.3742,
+    "share_better": 0.6987
    },
    {
     "lb": "(0.5, 1.0]",
     "sgp4_km": 0.6617000102996826,
-    "blend_km": 0.5504,
-    "share_better": 0.6159
+    "blend_km": 0.5533,
+    "share_better": 0.616
    },
    {
     "lb": "(1.0, 1.5]",
     "sgp4_km": 0.9521999955177307,
-    "blend_km": 0.8807,
-    "share_better": 0.5947
+    "blend_km": 0.8812,
+    "share_better": 0.5913
    },
    {
     "lb": "(1.5, 2.0]",
     "sgp4_km": 1.3878999948501587,
-    "blend_km": 1.3173,
-    "share_better": 0.5748
+    "blend_km": 1.3133,
+    "share_better": 0.5778
    },
    {
     "lb": "(2.0, 3.0]",
     "sgp4_km": 2.4010000228881836,
-    "blend_km": 2.2859,
-    "share_better": 0.5838
+    "blend_km": 2.2803,
+    "share_better": 0.5847
    },
    {
     "lb": "(3.0, 4.0]",
     "sgp4_km": 4.6092000007629395,
-    "blend_km": 4.565,
-    "share_better": 0.5745
+    "blend_km": 4.5596,
+    "share_better": 0.5755
    },
    {
     "lb": "(4.0, 5.0]",
     "sgp4_km": 7.5503997802734375,
-    "blend_km": 7.403,
-    "share_better": 0.5856
+    "blend_km": 7.2629,
+    "share_better": 0.5843
    },
    {
     "lb": "(5.0, 7.01]",
     "sgp4_km": 13.017000198364258,
-    "blend_km": 13.1082,
-    "share_better": 0.5846
+    "blend_km": 12.9187,
+    "share_better": 0.5842
    }
   ],
   "by_window": [
@@ -219,49 +526,49 @@
     "window": "2024-05 G5 (Gannon)",
     "kind": "storm",
     "sgp4_km": 4.415200233459473,
-    "blend_km": 5.5555
+    "blend_km": 5.3836
    },
    {
     "window": "2024-10 G4",
     "kind": "storm",
     "sgp4_km": 10.00879955291748,
-    "blend_km": 9.1921
+    "blend_km": 9.0711
    },
    {
     "window": "2025-01 G4 (IV&V week)",
     "kind": "storm",
     "sgp4_km": 6.568600177764893,
-    "blend_km": 6.5931
+    "blend_km": 6.492
    },
    {
     "window": "2025-03 quiet",
     "kind": "quiet",
     "sgp4_km": 2.6607000827789307,
-    "blend_km": 2.0042
+    "blend_km": 1.9726
    },
    {
     "window": "2025-06 G4",
     "kind": "storm",
     "sgp4_km": 2.186199903488159,
-    "blend_km": 1.9378
+    "blend_km": 1.9423
    },
    {
     "window": "2025-08 quiet",
     "kind": "quiet",
     "sgp4_km": 1.28410005569458,
-    "blend_km": 1.1027
+    "blend_km": 1.1002
    },
    {
     "window": "2025-11 G4",
     "kind": "storm",
     "sgp4_km": 5.992599964141846,
-    "blend_km": 6.7196
+    "blend_km": 6.6944
    },
    {
     "window": "2026-02 quiet",
     "kind": "quiet",
     "sgp4_km": 4.010700225830078,
-    "blend_km": 3.6485
+    "blend_km": 3.6236
    }
   ],
   "by_kind_lead": [
@@ -269,101 +576,102 @@
     "kind": "quiet",
     "lb2": "(0.0, 1.0]",
     "sgp4_km": 0.5608999729156494,
-    "blend_km": 0.383
+    "blend_km": 0.3852
    },
    {
     "kind": "quiet",
     "lb2": "(1.0, 3.0]",
     "sgp4_km": 1.2230000495910645,
-    "blend_km": 1.0747
+    "blend_km": 1.0739
    },
    {
     "kind": "quiet",
     "lb2": "(3.0, 7.01]",
     "sgp4_km": 6.043399810791016,
-    "blend_km": 5.4057
+    "blend_km": 5.3168
    },
    {
     "kind": "storm",
     "lb2": "(0.0, 1.0]",
     "sgp4_km": 0.6335999965667725,
-    "blend_km": 0.4656
+    "blend_km": 0.4677
    },
    {
     "kind": "storm",
     "lb2": "(1.0, 3.0]",
     "sgp4_km": 2.0362000465393066,
-    "blend_km": 2.1063
+    "blend_km": 2.0959
    },
    {
     "kind": "storm",
     "lb2": "(3.0, 7.01]",
     "sgp4_km": 12.838199615478516,
-    "blend_km": 13.6153
+    "blend_km": 13.383
    }
-  ]
+  ],
+  "mean_ratio_over_leads": 0.8721164227985815
  },
  "pred_obs": {
   "label": "with perfect space-weather forecast (upper bound)",
   "samples": 366328,
   "median_sgp4_km": 3.404984474182129,
-  "median_blend_km": 2.7316532380541956,
-  "share_better_than_sgp4": 0.6317180231923304,
-  "median_ratio_to_sgp4": 0.7830932175692529,
+  "median_blend_km": 2.724643910872538,
+  "share_better_than_sgp4": 0.6298563036404534,
+  "median_ratio_to_sgp4": 0.7820400264510088,
   "by_lead": [
    {
     "lb": "(0.0, 0.25]",
     "sgp4_km": 0.5428000092506409,
-    "blend_km": 0.3147,
-    "share_better": 0.7576
+    "blend_km": 0.3144,
+    "share_better": 0.7519
    },
    {
     "lb": "(0.25, 0.5]",
     "sgp4_km": 0.5608000159263611,
-    "blend_km": 0.3591,
-    "share_better": 0.7021
+    "blend_km": 0.358,
+    "share_better": 0.6991
    },
    {
     "lb": "(0.5, 1.0]",
     "sgp4_km": 0.6617000102996826,
-    "blend_km": 0.5199,
-    "share_better": 0.6387
+    "blend_km": 0.5238,
+    "share_better": 0.6286
    },
    {
     "lb": "(1.0, 1.5]",
     "sgp4_km": 0.9521999955177307,
-    "blend_km": 0.837,
-    "share_better": 0.6097
+    "blend_km": 0.8338,
+    "share_better": 0.6119
    },
    {
     "lb": "(1.5, 2.0]",
     "sgp4_km": 1.3878999948501587,
-    "blend_km": 1.2152,
-    "share_better": 0.6131
+    "blend_km": 1.2017,
+    "share_better": 0.6146
    },
    {
     "lb": "(2.0, 3.0]",
     "sgp4_km": 2.4010000228881836,
-    "blend_km": 2.1045,
-    "share_better": 0.6313
+    "blend_km": 2.0964,
+    "share_better": 0.6271
    },
    {
     "lb": "(3.0, 4.0]",
     "sgp4_km": 4.6092000007629395,
-    "blend_km": 3.7277,
-    "share_better": 0.6544
+    "blend_km": 3.7221,
+    "share_better": 0.6525
    },
    {
     "lb": "(4.0, 5.0]",
     "sgp4_km": 7.5503997802734375,
-    "blend_km": 6.8279,
-    "share_better": 0.6094
+    "blend_km": 6.7591,
+    "share_better": 0.6093
    },
    {
     "lb": "(5.0, 7.01]",
     "sgp4_km": 13.017000198364258,
-    "blend_km": 12.1624,
-    "share_better": 0.6158
+    "blend_km": 12.1208,
+    "share_better": 0.6151
    }
   ],
   "by_window": [
@@ -371,49 +679,49 @@
     "window": "2024-05 G5 (Gannon)",
     "kind": "storm",
     "sgp4_km": 4.415200233459473,
-    "blend_km": 4.95
+    "blend_km": 4.9662
    },
    {
     "window": "2024-10 G4",
     "kind": "storm",
     "sgp4_km": 10.00879955291748,
-    "blend_km": 7.267
+    "blend_km": 7.166
    },
    {
     "window": "2025-01 G4 (IV&V week)",
     "kind": "storm",
     "sgp4_km": 6.568600177764893,
-    "blend_km": 4.4014
+    "blend_km": 4.4527
    },
    {
     "window": "2025-03 quiet",
     "kind": "quiet",
     "sgp4_km": 2.6607000827789307,
-    "blend_km": 1.5423
+    "blend_km": 1.5478
    },
    {
     "window": "2025-06 G4",
     "kind": "storm",
     "sgp4_km": 2.186199903488159,
-    "blend_km": 1.6817
+    "blend_km": 1.6657
    },
    {
     "window": "2025-08 quiet",
     "kind": "quiet",
     "sgp4_km": 1.28410005569458,
-    "blend_km": 1.1104
+    "blend_km": 1.0959
    },
    {
     "window": "2025-11 G4",
     "kind": "storm",
     "sgp4_km": 5.992599964141846,
-    "blend_km": 4.8663
+    "blend_km": 4.8419
    },
    {
     "window": "2026-02 quiet",
     "kind": "quiet",
     "sgp4_km": 4.010700225830078,
-    "blend_km": 3.2279
+    "blend_km": 3.2452
    }
   ],
   "by_kind_lead": [
@@ -421,38 +729,40 @@
     "kind": "quiet",
     "lb2": "(0.0, 1.0]",
     "sgp4_km": 0.5608999729156494,
-    "blend_km": 0.3843
+    "blend_km": 0.3857
    },
    {
     "kind": "quiet",
     "lb2": "(1.0, 3.0]",
     "sgp4_km": 1.2230000495910645,
-    "blend_km": 1.0606
+    "blend_km": 1.0566
    },
    {
     "kind": "quiet",
     "lb2": "(3.0, 7.01]",
     "sgp4_km": 6.043399810791016,
-    "blend_km": 5.2078
+    "blend_km": 5.1785
    },
    {
     "kind": "storm",
     "lb2": "(0.0, 1.0]",
     "sgp4_km": 0.6335999965667725,
-    "blend_km": 0.436
+    "blend_km": 0.4347
    },
    {
     "kind": "storm",
     "lb2": "(1.0, 3.0]",
     "sgp4_km": 2.0362000465393066,
-    "blend_km": 1.8487
+    "blend_km": 1.8345
    },
    {
     "kind": "storm",
     "lb2": "(3.0, 7.01]",
     "sgp4_km": 12.838199615478516,
-    "blend_km": 10.095
+    "blend_km": 9.9852
    }
-  ]
- }
+  ],
+  "mean_ratio_over_leads": 0.8064030361157323
+ },
+ "operational": "pred_fcst"
 }
