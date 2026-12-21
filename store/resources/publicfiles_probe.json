@@ -1,5 +1,4 @@
 {
- "dirs_status": 200,
  "dirs": [
   "public-data-files-23643-nasajsc-prod",
   "public-data-files-23644-nasajsc-prod",
@@ -7,6 +6,118 @@
   "public-data-files-24206-kuiper-prod",
   "public-data-files-552-spacex-prod"
  ],
- "files_status": 200,
- "n_files": null
+ "publicfiles/query/class/files": {
+  "status": 200,
+  "type": "dict",
+  "sample": {
+   "public-data-files-23643-nasajsc-prod": [
+    "NASAJSC_ReadMe_23643_ReadMe_2024-11-05UTC19:03:52_01.zip"
+   ],
+   "public-data-files-23644-nasajsc-prod": [
+    "NASAJSC_Ephemeris_23644_15Day_2026-12-21UTC18:30:40_01.zip"
+   ],
+   "public-data-files-23645-nasajsc-prod": [
+    "NASAJSC_Ephemeris_23645_8Week_2026-12-15UTC00:19:23_01.zip"
+   ],
+   "public-data-files-24206-kuiper-prod": [],
+   "public-data-files-552-spacex-prod": []
+  },
+  "n": 5
+ },
+ "publicfiles/query/class/loadpublicdata": {
+  "status": 200,
+  "type": "list",
+  "sample": [
+   {
+    "source": "NASA-JSC",
+    "type": "ReadMe",
+    "date": "2024-11-05 19:03:59",
+    "size": "829 Bytes",
+    "link": "NASAJSC_ReadMe_23643_ReadMe_2024-11-05UTC19:03:52_01.zip",
+    "name": "NASAJSC_ReadMe_23643_ReadMe_2024-11-05UTC19:03:52_01.zip"
+   },
+   {
+    "source": "NASA-JSC",
+    "type": "Ephemeris",
+    "date": "2026-12-21 18:30:50",
+    "size": "382.77 KB",
+    "link": "NASAJSC_Ephemeris_23644_15Day_2026-12-21UTC18:30:40_01.zip",
+    "name": "NASAJSC_Ephemeris_23644_15Day_2026-12-21UTC18:30:40_01.zip"
+   },
+   {
+    "source": "NASA-JSC",
+    "type": "Ephemeris",
+    "date": "2026-12-15 00:19:31",
+    "size": "1.04 MB",
+    "link": "NASAJSC_Ephemeris_23645_8Week_2026-12-15UTC00:19:23_01.zip",
+    "name": "NASAJSC_Ephemeris_23645_8Week_2026-12-15UTC00:19:23_01.zip"
+   }
+  ],
+  "n": 3
+ },
+ "public-data-files-23643-nasajsc-prod": {
+  "status": 200,
+  "type": "dict",
+  "n": 5,
+  "keys": [
+   "public-data-files-23643-nasajsc-prod",
+   "public-data-files-23644-nasajsc-prod",
+   "public-data-files-23645-nasajsc-prod",
+   "public-data-files-24206-kuiper-prod",
+   "public-data-files-552-spacex-prod"
+  ],
+  "examples": []
+ },
+ "public-data-files-23644-nasajsc-prod": {
+  "status": 200,
+  "type": "dict",
+  "n": 5,
+  "keys": [
+   "public-data-files-23643-nasajsc-prod",
+   "public-data-files-23644-nasajsc-prod",
+   "public-data-files-23645-nasajsc-prod",
+   "public-data-files-24206-kuiper-prod",
+   "public-data-files-552-spacex-prod"
+  ],
+  "examples": []
+ },
+ "public-data-files-23645-nasajsc-prod": {
+  "status": 200,
+  "type": "dict",
+  "n": 5,
+  "keys": [
+   "public-data-files-23643-nasajsc-prod",
+   "public-data-files-23644-nasajsc-prod",
+   "public-data-files-23645-nasajsc-prod",
+   "public-data-files-24206-kuiper-prod",
+   "public-data-files-552-spacex-prod"
+  ],
+  "examples": []
+ },
+ "public-data-files-24206-kuiper-prod": {
+  "status": 200,
+  "type": "dict",
+  "n": 5,
+  "keys": [
+   "public-data-files-23643-nasajsc-prod",
+   "public-data-files-23644-nasajsc-prod",
+   "public-data-files-23645-nasajsc-prod",
+   "public-data-files-24206-kuiper-prod",
+   "public-data-files-552-spacex-prod"
+  ],
+  "examples": []
+ },
+ "public-data-files-552-spacex-prod": {
+  "status": 200,
+  "type": "dict",
+  "n": 5,
+  "keys": [
+   "public-data-files-23643-nasajsc-prod",
+   "public-data-files-23644-nasajsc-prod",
+   "public-data-files-23645-nasajsc-prod",
+   "public-data-files-24206-kuiper-prod",
+   "public-data-files-552-spacex-prod"
+  ],
+  "examples": []
+ }
 }
