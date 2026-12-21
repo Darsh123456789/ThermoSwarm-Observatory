@@ -18,7 +18,7 @@ from observatory.swpc import MON, parse                                    # noq
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/daily_reports/3day_forecast/"
 UA = {"User-Agent": "ThermoSwarm-Observatory (research)"}
-START = pd.Timestamp("2024-04-01")
+START = pd.Timestamp("2022-03-01")
 
 
 def listing(url):
