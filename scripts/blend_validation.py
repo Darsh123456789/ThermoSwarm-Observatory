@@ -20,20 +20,24 @@ def e3(W, v):
 def main():
     E = pd.read_parquet(C.STORE / "predictor" / "predictor_errors.parquet")
     for name, v in (("predictor_errors_fcst.parquet", "pred_fcst"), ("predictor_errors_fcst2.parquet", "pred_fcst2"),
-                    ("predictor_errors_kpml.parquet", "pred_kpml")):
+                    ("predictor_errors_kpml.parquet", "pred_kpml"), ("predictor_errors_kpmlp.parquet", "pred_kpmlp")):
         ff = C.STORE / "predictor" / name
         if ff.exists():
             F = pd.read_parquet(ff)
             E = pd.concat([E, F[F.variant == v]], ignore_index=True)
     res = {}
     have = set(E.variant)
-    configs = [(("pred_kpml",), "operational: AI density + ThermoSwarm Kp forecast (0-24 h) and NOAA's (beyond), blended with SGP4"),
+    configs = [(("pred_kpmlp",), "AI density + ThermoSwarm Kp forecast for all 3 days (no NOAA input), blended with SGP4"),
+               (("pred_kpml",), "operational: AI density + ThermoSwarm Kp forecast (0-24 h) and NOAA's (beyond), blended with SGP4"),
                (("pred_fcst2", "pred_fcst"), "operational: AI density + NOAA Kp forecast, bias-corrected and as issued, blended with SGP4"),
                (("pred_fcst2",), "AI density + NOAA Kp forecast corrected for its measured bias"),
                (("pred_fcst",), "AI density + NOAA SWPC 3-day Kp forecast as issued"),
                (("pred_ml",), "AI density, space weather held at its value at prediction time"),
                (("pred_obs",), "with perfect space-weather forecast (upper bound)")]
     configs = [(v, l) for v, l in configs if set(v) <= have]
+    # a configuration competes only if it was tested on every window (same samples as the others)
+    allw = set(E[E.variant == "sgp4"].window)
+    configs = [(v, l) for v, l in configs if all(set(E[E.variant == x].window) == allw for x in v)]
     best = None
     for variants, label in configs:
         name = "+".join(variants)
