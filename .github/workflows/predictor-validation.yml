@@ -14,7 +14,7 @@ on:
         required: false
         default: "0"
       kpml:
-        description: "1 = Predictor driven by the ThermoSwarm Kp forecaster (with only_fcst=1)"
+        description: "1 = ThermoSwarm Kp forecast 0-24 h + NOAA beyond; pure = ThermoSwarm for all 3 days (with only_fcst=1)"
         required: false
         default: "0"
       merge_run_id:

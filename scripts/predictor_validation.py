@@ -37,9 +37,10 @@ STEP_MIN = 30
 PHYSCOV = os.environ.get("PHYSCOV", "1") == "1"
 ONLY_FCST = os.environ.get("ONLY_FCST", "0") == "1"      # SGP4 + Predictor with the SWPC forecast as issued
 CAL = os.environ.get("FCST_CAL", "0") == "1"           # bias-corrected forecast + forecast-uncertainty term
-KPML = os.environ.get("KPML", "0") == "1"               # ThermoSwarm Kp forecaster (trained before 2022)
-VNAME = "pred_kpml" if KPML else ("pred_fcst2" if CAL else "pred_fcst")
-SUFFIX = ("_kpml" if KPML else ("_fcst2" if CAL else "_fcst")) if ONLY_FCST else ""
+KPML = os.environ.get("KPML", "0") in ("1", "pure")    # ThermoSwarm Kp forecaster (trained before 2022)
+KPML_PURE = os.environ.get("KPML", "0") == "pure"       # ThermoSwarm for all 3 days, no NOAA input
+VNAME = ("pred_kpmlp" if KPML_PURE else "pred_kpml") if KPML else ("pred_fcst2" if CAL else "pred_fcst")
+SUFFIX = (("_kpmlp" if KPML_PURE else "_kpml") if KPML else ("_fcst2" if CAL else "_fcst")) if ONLY_FCST else ""
 _KP = {}
 
 
@@ -63,10 +64,10 @@ def kpml_table(jd0, drv):
     kp = drv.three.kp[drv.three.index < issue]
     X = kpml.build([issue], kp, drv.daily.f107, _KP["H"], _KP["D"], None, with_target=False)
     Pq = _KP["m"].predict(X)
-    tab = pd.DataFrame(dict(issued=issue, valid=X.valid, kp_pred=Pq.q50.to_numpy()))
+    tab = pd.DataFrame(dict(issued=issue, valid=X.valid, kp_pred=Pq.q50.to_numpy().astype(float)))
     # hybrid: ThermoSwarm for the first 24 h (where it beats NOAA, storms included), NOAA's issued
     # forecast beyond (where NOAA's view of eruptions on the Sun wins)
-    if FCST is not None:
+    if FCST is not None and not KPML_PURE:
         f = FCST[(FCST.issued <= t) & (FCST.issued > t - pd.Timedelta("36h"))]
         if len(f):
             f = f[f.issued == f.issued.max()].drop_duplicates("valid").set_index("valid").kp_pred
