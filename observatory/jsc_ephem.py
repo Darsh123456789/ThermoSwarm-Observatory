@@ -22,12 +22,14 @@ ordered x, y, z, vx, vy, vz.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 import os
 import re
 import time
 import warnings
+import zipfile
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -294,6 +296,15 @@ class SpaceTrackPublicFiles:
         return self._cached(
             f"file_{file_id}", f"{PUBLIC_URL}/download", {"fileId": file_id}, "download"
         )
+
+    def fetch_latest(self, file_id: int) -> bytes:
+        """Newest file of a series, looked up in the listing. Checked live on 2026-12-22: ``?fileId=``
+        answers HTTP 400; files are named ``NASAJSC_Ephemeris_23644_15Day_<UTC>_01.zip``."""
+        records = self.list_files()
+        hits = [r for r in records if f"_{int(file_id)}_" in str(r.get("link", ""))]
+        if not hits:
+            raise AccessError(f"no public file of series {file_id} is listed")
+        return self.fetch_by_name(max(hits, key=lambda r: str(r.get("date", "")))["link"])
 
     def fetch_by_name(self, name: str) -> bytes:
         """Download by the ``link`` value of a list_files() record (``?name=``)."""
@@ -687,7 +698,13 @@ def detect_format(text: str) -> str:
 
 
 def parse_ephemeris(data: bytes | str, object_id: str | None = None) -> Ephemeris:
-    """Detect the format and parse. object_id selects one object of an OEM."""
+    """Detect the format and parse. object_id selects one object of an OEM. A zip must hold one file."""
+    if isinstance(data, bytes) and data[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            names = [n for n in z.namelist() if not n.endswith("/")]
+            if len(names) != 1:
+                raise FormatError(f"zip holds {len(names)} files, expected 1")
+            data = z.read(names[0])
     if isinstance(data, bytes):
         try:
             text = data.decode("utf-8-sig")

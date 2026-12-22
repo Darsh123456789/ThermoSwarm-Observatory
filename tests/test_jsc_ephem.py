@@ -568,3 +568,23 @@ def test_listing_and_name_download(tmp_path, creds):
     assert c.fetch_by_name(records[0]["link"]) == b"body"
     assert [g[0].rsplit("/", 1)[1] for g in session.gets] == ["loadpublicdata", "download"]
     assert session.gets[1][1] == {"name": "nasajsc/a.txt"}
+
+
+def test_latest_file_of_a_series_and_zip(tmp_path, creds):
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("e.oem", KVN)
+    recs = [{"date": f"2026-12-{d} 18:30:50", "link": f"NASAJSC_Ephemeris_23644_15Day_2026-12-{d}_01.zip"} for d in (20, 21)]
+    recs.append({"date": "2026-12-22 00:00:00", "link": "NASAJSC_Ephemeris_23645_8Week_x_01.zip"})
+
+    class Zip(Response):
+        def __init__(self, raw):
+            super().__init__(b"")
+            self.content = raw
+
+    session = Session(Response(json.dumps(recs).encode()), Zip(buf.getvalue()))
+    raw = client(tmp_path, session).fetch_latest(je.FILE_15DAY)
+    assert session.gets[1][1] == {"name": recs[1]["link"]}
+    assert len(je.parse_ephemeris(raw).df) == 3

@@ -2,6 +2,11 @@ name: live-checks
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "jsc, tudelft or truth (empty = all)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -21,7 +26,7 @@ jobs:
           SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
           CDSE_USER: ${{ secrets.COPERNICUS_USER }}
           CDSE_PASS: ${{ secrets.COPERNICUS_PASS }}
-        run: python scripts/live_checks.py
+        run: python scripts/live_checks.py ${{ github.event.inputs.only }}
       - name: Commit
         if: always()
         run: |

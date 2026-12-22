@@ -21,12 +21,21 @@ def mask(raw, n=12):
     return [re.sub(r"[A-Za-z]", "a", re.sub(r"\d", "9", x))[:120] for x in lines]
 
 
+def unzip_mask(raw):
+    import io
+    import zipfile
+    if raw[:2] != b"PK":
+        return mask(raw)
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        return {re.sub(r"\d", "9", n): mask(z.read(n)) for n in z.namelist()[:4]}
+
+
 def jsc():
     from observatory import jsc_ephem as je
     c, out = je.SpaceTrackPublicFiles(), {}
     for fid in (je.FILE_15DAY, je.FILE_8WEEK):
         try:
-            raw = c.fetch(fid)
+            raw = c.fetch_latest(fid)
         except Exception as ex:                                          # noqa: BLE001
             out[fid] = dict(fetch_error=f"{type(ex).__name__}: {str(ex)[:200]}")
             continue
@@ -38,7 +47,7 @@ def jsc():
                             covariance=e.cov is not None, segments=len(e.meta["segments"]),
                             steps_s=pd.Series(t.diff().dt.total_seconds()).value_counts().head(4).to_dict())
         except Exception as ex:                                          # noqa: BLE001
-            out[fid] = dict(bytes=len(raw), parse_error=f"{type(ex).__name__}: {str(ex)[:200]}", layout=mask(raw))
+            out[fid] = dict(bytes=len(raw), parse_error=f"{type(ex).__name__}: {str(ex)[:200]}", layout=unzip_mask(raw))
     return out
 
 
@@ -78,7 +87,7 @@ def truth():
 
 def main():
     res = {}
-    for f in (jsc, tudelft, truth):
+    for f in [g for g in (jsc, tudelft, truth) if len(sys.argv) < 2 or g.__name__ in sys.argv[1:]]:
         t = time.time()
         try:
             res[f.__name__] = f()
