@@ -47,3 +47,29 @@ def test_strong_impulse_with_partial_band_match_is_not_unexplained():
     dev = dict(deviated=True, d_rtn_km=[0.1, 8.0, 0.1])
     a = attribute(dev, 1.0, 5.5, 0.0, impulse=dict(dv_ms=10.0, dv_sigma_ms=0.2), can_manoeuvre=True)
     assert a["cause"] == "manoeuvre"
+
+
+def test_storm_classifier_parts_thresholds_and_reload(tmp_path):
+    pytest.importorskip("xgboost")
+    rng = np.random.default_rng(0)
+    n = 6000
+    X = pd.DataFrame(0.0, index=range(n), columns=kpml.FEATURES_BASE)
+    X = X.assign(issue=pd.Timestamp("2000-01-01") + pd.to_timedelta(np.arange(n) * 6, unit="h"),
+                 lead=rng.choice(np.arange(0, 72, 3), n).astype(float), a_1=rng.normal(size=n), cme_n=rng.integers(0, 3, n).astype(float))
+    X["valid"] = X.issue + pd.to_timedelta(X.lead, unit="h")
+    X["y"] = np.clip(2 + 2 * X.a_1 + 0.3 * rng.normal(size=n), 0, 9)
+    m = kpml.KpForecaster.train(X, False, n_estimators=20)
+    assert len(m.meta["storm_thresholds"]) == 4 and all(0 < t < 1 for t in m.meta["storm_thresholds"])
+    assert "cme_n" not in m.meta["quantile_features"]
+    p = m.predict(X)
+    assert kpml._det(X.y.to_numpy(), np.where(p.storm_warning, 9.0, 0.0), 5.0)["heidke"] > 0.6
+    m.save(tmp_path)
+    pd.testing.assert_frame_equal(p, kpml.KpForecaster.load(tmp_path).predict(X))
+
+
+def test_models_saved_before_the_split_still_load():
+    from pathlib import Path
+    d = Path(__file__).resolve().parents[1] / "models" / "kp" / "A"
+    m = kpml.KpForecaster.load(d)
+    X = pd.DataFrame(0.0, index=range(3), columns=m.features).assign(lead=[0.0, 12.0, 60.0])
+    assert m.predict(X)[["q10", "q50", "q90", "p_storm"]].notna().all().all()

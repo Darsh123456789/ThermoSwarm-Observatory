@@ -131,6 +131,10 @@ def feature_list(X, with_noaa):
     return f
 
 
+NEAR_H = 6                                     # leads below this use the detailed storm classifier
+STORM_BINS = [0, 6, 24, 48, 72]
+
+
 class KpForecaster:
     def __init__(self, models=None, features=None, meta=None):
         self.models = models or {}
@@ -139,36 +143,61 @@ class KpForecaster:
 
     @classmethod
     def train(cls, X, with_noaa, n_estimators=500, storm_kp=5.0, **kw):
+        """Quantile models plus a storm classifier in two parts: leads under NEAR_H hours use the detailed
+        model, longer leads a strongly regularised one (chosen by cross-validation on 2001-2021). The warning
+        threshold is set per lead bin on held-out 27-day blocks, never on the rows the classifier was fitted to.
+        CME columns enter only the regularised classifier: the detailed trees memorise single events."""
         import xgboost as xgb
         f = feature_list(X, with_noaa)
+        fq = [c for c in f if not c.startswith("cme_")]
         X = X.dropna(subset=["y"])
+        jobs = kw.get("n_jobs", 2)
+        near_cfg = dict(n_estimators=n_estimators, max_depth=6, learning_rate=0.05, subsample=0.7, colsample_bytree=0.8)
+        far_cfg = dict(n_estimators=min(400, n_estimators), max_depth=6, learning_rate=0.05, subsample=0.7, colsample_bytree=0.6,
+                       min_child_weight=200, reg_lambda=10)
         ms = {}
         for q in QUANTILES:
             m = xgb.XGBRegressor(objective="reg:quantileerror", quantile_alpha=q, n_estimators=n_estimators,
                                  max_depth=7, learning_rate=0.05, subsample=0.7, colsample_bytree=0.8,
-                                 tree_method="hist", n_jobs=kw.get("n_jobs", 2))
-            m.fit(X[f], X.y)
+                                 tree_method="hist", n_jobs=jobs)
+            m.fit(X[fq], X.y)
             ms[q] = m
-        # storm warning: probability that Kp >= storm_kp, with the threshold that maximises the Heidke
-        # skill on the training data
-        c = xgb.XGBClassifier(n_estimators=n_estimators, max_depth=6, learning_rate=0.05, subsample=0.7,
-                              colsample_bytree=0.8, tree_method="hist", n_jobs=kw.get("n_jobs", 2))
         yb = (X.y >= storm_kp).astype(int)
-        c.fit(X[f], yb)
-        p = c.predict_proba(X[f])[:, 1]
-        best = max(np.arange(0.05, 0.9, 0.025), key=lambda th: _det(X.y.to_numpy(), np.where(p >= th, 9.0, 0.0), storm_kp)["heidke"] or -1)
-        ms["storm"] = c
-        return cls(ms, f, dict(rows=int(len(X)), with_noaa=with_noaa, storm_threshold=float(best), storm_kp=storm_kp))
+        block = ((X.issue - pd.Timestamp("1990-01-01")).dt.days // 27) % 5 == 0
+        grid, thr = np.arange(0.05, 0.9, 0.025), [None] * (len(STORM_BINS) - 1)
+        for name, cols, cfg in (("storm", fq, near_cfg), ("storm_far", f, far_cfg)):
+            def new():
+                return xgb.XGBClassifier(tree_method="hist", n_jobs=jobs, **cfg)
+            c = new().fit(X[cols][~block], yb[~block])
+            p = c.predict_proba(X[cols][block])[:, 1]
+            y, lead = X.y[block].to_numpy(), X.lead[block].to_numpy()
+            for k, (lo, hi) in enumerate(zip(STORM_BINS[:-1], STORM_BINS[1:])):
+                if (lo < NEAR_H) != (name == "storm"):
+                    continue
+                m = (lead >= lo) & (lead < hi)
+                skill = [_det(y[m], np.where(p[m] >= t, 9.0, 0.0), storm_kp)["heidke"] for t in grid]
+                thr[k] = float(grid[int(np.argmax([-1 if v is None or not np.isfinite(v) else v for v in skill]))])
+            ms[name] = new().fit(X[cols], yb)
+        return cls(ms, f, dict(rows=int(len(X)), with_noaa=with_noaa, storm_kp=storm_kp, storm_thresholds=thr,
+                               quantile_features=fq))
 
     def predict(self, X):
         out = pd.DataFrame(index=X.index)
-        for q, m in self.models.items():
-            if q == "storm":
-                out["p_storm"] = m.predict_proba(X[self.features])[:, 1]
-                continue
-            out[f"q{int(q * 100)}"] = m.predict(X[self.features])
+        fq = self.meta.get("quantile_features", self.features)
+        for q in QUANTILES:
+            out[f"q{int(q * 100)}"] = self.models[q].predict(X[fq])
+        if "storm" in self.models:
+            out["p_storm"] = self.models["storm"].predict_proba(X[fq])[:, 1]
+        if "storm_far" in self.models:
+            far = X.lead.to_numpy() >= NEAR_H
+            if far.any():
+                out.loc[far, "p_storm"] = self.models["storm_far"].predict_proba(X.loc[far, self.features])[:, 1]
         out[["q10", "q50", "q90"]] = out[["q10", "q50", "q90"]].clip(0, 9)
-        out["storm_warning"] = out.get("p_storm", pd.Series(0, index=out.index)) >= self.meta.get("storm_threshold", 1.1)
+        if "storm_thresholds" in self.meta:
+            thr = np.array(self.meta["storm_thresholds"])[np.clip(np.digitize(X.lead, STORM_BINS) - 1, 0, len(STORM_BINS) - 2)]
+        else:
+            thr = self.meta.get("storm_threshold", 1.1)
+        out["storm_warning"] = out.get("p_storm", pd.Series(0, index=out.index)) >= thr
         s = np.sort(out[["q10", "q50", "q90"]].to_numpy(), axis=1)      # no quantile crossing
         out[["q10", "q50", "q90"]] = s
         return out
@@ -177,7 +206,7 @@ class KpForecaster:
         d = Path(d)
         d.mkdir(parents=True, exist_ok=True)
         for q, m in self.models.items():
-            m.save_model(d / ("storm.json" if q == "storm" else f"q{int(q * 100)}.json"))
+            m.save_model(d / (f"{q}.json" if isinstance(q, str) else f"q{int(q * 100)}.json"))
         (d / "meta.json").write_text(json.dumps(dict(features=self.features, **self.meta), indent=1))
 
     @classmethod
@@ -190,10 +219,11 @@ class KpForecaster:
             m = xgb.XGBRegressor()
             m.load_model(d / f"q{int(q * 100)}.json")
             ms[q] = m
-        if (d / "storm.json").exists():
-            c = xgb.XGBClassifier()
-            c.load_model(d / "storm.json")
-            ms["storm"] = c
+        for name in ("storm", "storm_far"):
+            if (d / f"{name}.json").exists() and (name == "storm" or "storm_thresholds" in meta):
+                c = xgb.XGBClassifier()
+                c.load_model(d / f"{name}.json")
+                ms[name] = c
         return cls(ms, meta.pop("features"), meta)
 
 
