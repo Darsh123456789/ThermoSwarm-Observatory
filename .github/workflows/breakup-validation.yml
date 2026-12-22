@@ -37,7 +37,7 @@ jobs:
         run: |
           git config user.name  "observatory-bot"
           git config user.email "observatory-bot@users.noreply.github.com"
-          git add store/breakup/*.json store/breakup/*.txt store/breakup/*.parquet
+          git add store/breakup
           git diff --cached --quiet && exit 0
           git commit -m "Break-up validation on catalogued fragments"
           for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

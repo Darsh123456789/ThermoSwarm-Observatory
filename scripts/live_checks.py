@@ -22,12 +22,10 @@ def mask(raw, n=12):
 
 
 def unzip_mask(raw):
-    import io
-    import zipfile
+    from observatory.jsc_ephem import unzip_all
     if raw[:2] != b"PK":
         return mask(raw)
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        return {re.sub(r"\d", "9", n): mask(z.read(n)) for n in z.namelist()[:4]}
+    return {n: mask(b, 30) for n, b in unzip_all(raw)[:6]}
 
 
 def jsc():
@@ -86,7 +84,7 @@ def truth():
 
 
 def main():
-    res = {}
+    res = json.loads(OUT.read_text()) if OUT.exists() else {}
     for f in [g for g in (jsc, tudelft, truth) if len(sys.argv) < 2 or g.__name__ in sys.argv[1:]]:
         t = time.time()
         try:

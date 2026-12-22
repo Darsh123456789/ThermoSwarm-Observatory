@@ -30,9 +30,21 @@ def log(*a):
 def main():
     out = Path(os.environ.get("OUT", "/tmp/predictor_data"))
     out.mkdir(parents=True, exist_ok=True)
-    r = requests.get(GFZ_ALL, timeout=300)
-    r.raise_for_status()
-    (out / "gfz_kp_ap_f107.txt").write_text(r.text)
+    gfz = out / "gfz_kp_ap_f107.txt"
+    for k in range(5):
+        try:
+            r = requests.get(GFZ_ALL, timeout=(20, 120))
+            r.raise_for_status()
+            gfz.write_text(r.text)
+            break
+        except requests.RequestException as ex:
+            log("GFZ:", type(ex).__name__)
+            time.sleep(20 * (k + 1))
+    else:                                            # copy restored from the previous data cache, if recent enough
+        last = [x for x in gfz.read_text().splitlines() if x.strip() and not x.startswith("#")][-1].split()[:3]
+        if pd.Timestamp("-".join(last)) < pd.Timestamp("2026-10-25"):
+            raise SystemExit("GFZ unreachable and the cached Kp history ends too early")
+        log("GFZ unreachable; using the cached history to", last)
     st = SpaceTrack()
     cdse = T.cdse_token(os.environ["COPERNICUS_USER"], os.environ["COPERNICUS_PASS"])
     sats = dict(T.TRUTH_SATS)

@@ -697,14 +697,38 @@ def detect_format(text: str) -> str:
     raise FormatError("unrecognised ephemeris format")
 
 
+def unzip_all(data: bytes, depth: int = 0) -> list[tuple[str, bytes]]:
+    """(name, content) of every file in a zip, opening zips inside it (JSC nests them) to depth 3."""
+    out = []
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            if info.is_dir() or info.file_size > 200_000_000:
+                continue
+            raw = z.read(info)
+            out += unzip_all(raw, depth + 1) if raw[:2] == b"PK" and depth < 3 else [(info.filename, raw)]
+    return out
+
+
+def _unzip(data: bytes) -> bytes:
+    """The one ephemeris in a zip. The same ephemeris in several encodings: KVN first, then XML."""
+    found = {}
+    for name, raw in unzip_all(data):
+        try:
+            found.setdefault(detect_format(raw[:20000].decode("utf-8-sig", "replace")), []).append((name, raw))
+        except FormatError:
+            continue
+    for fmt in ("OEM-KVN", "OEM-XML", "ITC-MODIFIED", "NASA-ITC"):
+        if fmt in found:
+            if len(found[fmt]) > 1:
+                raise FormatError(f"zip holds {len(found[fmt])} {fmt} ephemerides: {[n for n, _ in found[fmt]][:5]}")
+            return found[fmt][0][1]
+    raise FormatError("no ephemeris in the zip")
+
+
 def parse_ephemeris(data: bytes | str, object_id: str | None = None) -> Ephemeris:
     """Detect the format and parse. object_id selects one object of an OEM. A zip must hold one file."""
     if isinstance(data, bytes) and data[:2] == b"PK":
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            names = [n for n in z.namelist() if not n.endswith("/")]
-            if len(names) != 1:
-                raise FormatError(f"zip holds {len(names)} files, expected 1")
-            data = z.read(names[0])
+        data = _unzip(data)
     if isinstance(data, bytes):
         try:
             text = data.decode("utf-8-sig")

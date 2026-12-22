@@ -576,6 +576,13 @@ def test_latest_file_of_a_series_and_zip(tmp_path, creds):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("e.oem", KVN)
+    outer = io.BytesIO()                                    # as delivered: a zip inside a zip, text and XML
+    with zipfile.ZipFile(buf, "a") as z:
+        z.writestr("e.xml", XML)
+        z.writestr("notes.txt", "not an ephemeris")
+    with zipfile.ZipFile(outer, "w") as z:
+        z.writestr("15Day_SpaceTrack_Public.zip", buf.getvalue())
+    buf = outer
     recs = [{"date": f"2026-12-{d} 18:30:50", "link": f"NASAJSC_Ephemeris_23644_15Day_2026-12-{d}_01.zip"} for d in (20, 21)]
     recs.append({"date": "2026-12-22 00:00:00", "link": "NASAJSC_Ephemeris_23645_8Week_x_01.zip"})
 
