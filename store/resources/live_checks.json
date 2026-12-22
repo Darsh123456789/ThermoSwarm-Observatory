@@ -1,0 +1,64 @@
+{
+ "jsc": {
+  "23644": {
+   "fetch_error": "AccessError: /publicfiles/query/class/download: HTTP 400"
+  },
+  "23645": {
+   "fetch_error": "AccessError: /publicfiles/query/class/download: HTTP 400"
+  }
+ },
+ "jsc_s": 1.4,
+ "tudelft": {
+  "goce": "DownloadError: https://thermosphere.tudelft.nl/data/data/version_02/GOCE_data/GO_DNS_ACC_2010_01_v02c.zip: SSLError: HTTPSConnectionPool(host='thermosphere.tudelft.nl', port=443): Max retries exceeded with url: /data/data/version_02/GOCE_data/GO_DNS_ACC_2010_01_v02c.zip (Caused by SSLError(SSLError(1, '[SSL: RECOR",
+  "stopped": "server unreachable"
+ },
+ "tudelft_s": 15.4,
+ "truth": {
+  "Sentinel-2B": {
+   "n": 8640,
+   "first": "2026-11-15 00:00:02",
+   "last": "2026-11-15 23:59:52",
+   "radius_km": [
+    7158.727571184565,
+    7175.407698623015
+   ]
+  },
+  "Sentinel-2C": {
+   "n": 8640,
+   "first": "2026-11-15 00:00:02",
+   "last": "2026-11-15 23:59:52",
+   "radius_km": [
+    7158.902800328104,
+    7175.2318345745325
+   ]
+  },
+  "Sentinel-3A": {
+   "n": 18001,
+   "first": "2026-11-14 21:59:42",
+   "last": "2026-11-16 23:59:42",
+   "radius_km": [
+    7172.299388447066,
+    7189.144941033851
+   ]
+  },
+  "Sentinel-3B": {
+   "n": 18001,
+   "first": "2026-11-14 21:59:42",
+   "last": "2026-11-16 23:59:42",
+   "radius_km": [
+    7172.632579075028,
+    7188.814545734818
+   ]
+  },
+  "Sentinel-6A Michael Freilich": {
+   "n": 0,
+   "first": "NaT",
+   "last": "NaT",
+   "radius_km": [
+    NaN,
+    NaN
+   ]
+  }
+ },
+ "truth_s": 48.6
+}
