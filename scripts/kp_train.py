@@ -85,6 +85,7 @@ def main():
     teA = X[X.issue >= "2022-03-01"]
     A = kpml.KpForecaster.train(trA.sample(min(len(trA), 1500000), random_state=0), with_noaa=False)
     PA = A.predict(teA)
+    A.save(ROOT / "models" / "kp" / "A_2021")        # never saw 2022 onwards: for honest orbit tests
     res["A_test_2022_on"] = by_lead(teA, PA, "A")
 
     # model B: with NOAA input, rolling origin

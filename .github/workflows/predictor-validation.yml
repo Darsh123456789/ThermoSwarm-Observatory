@@ -13,6 +13,10 @@ on:
         description: "1 = bias-corrected forecast with forecast-uncertainty term (with only_fcst=1)"
         required: false
         default: "0"
+      kpml:
+        description: "1 = Predictor driven by the ThermoSwarm Kp forecaster (with only_fcst=1)"
+        required: false
+        default: "0"
       merge_run_id:
         description: "only merge the per-window parts of an earlier run (its run id)"
         required: false
@@ -52,6 +56,7 @@ jobs:
           WORKERS: "4"
           ONLY_FCST: ${{ github.event.inputs.only_fcst }}
           FCST_CAL: ${{ github.event.inputs.fcst_cal }}
+          KPML: ${{ github.event.inputs.kpml }}
         run: mkdir -p /tmp/part && python scripts/predictor_validation.py
       - uses: actions/upload-artifact@v4
         with:
@@ -80,6 +85,7 @@ jobs:
           MERGE_ONLY: "1"
           ONLY_FCST: ${{ github.event.inputs.only_fcst }}
           FCST_CAL: ${{ github.event.inputs.fcst_cal }}
+          KPML: ${{ github.event.inputs.kpml }}
           PARTS: /tmp/parts
         run: python scripts/predictor_validation.py
       - name: Commit

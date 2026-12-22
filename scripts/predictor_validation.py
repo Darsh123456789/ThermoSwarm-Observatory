@@ -37,8 +37,33 @@ STEP_MIN = 30
 PHYSCOV = os.environ.get("PHYSCOV", "1") == "1"
 ONLY_FCST = os.environ.get("ONLY_FCST", "0") == "1"      # SGP4 + Predictor with the SWPC forecast as issued
 CAL = os.environ.get("FCST_CAL", "0") == "1"           # bias-corrected forecast + forecast-uncertainty term
-VNAME = "pred_fcst2" if CAL else "pred_fcst"
-SUFFIX = ("_fcst2" if CAL else "_fcst") if ONLY_FCST else ""
+KPML = os.environ.get("KPML", "0") == "1"               # ThermoSwarm Kp forecaster (trained before 2022)
+VNAME = "pred_kpml" if KPML else ("pred_fcst2" if CAL else "pred_fcst")
+SUFFIX = ("_kpml" if KPML else ("_fcst2" if CAL else "_fcst")) if ONLY_FCST else ""
+_KP = {}
+
+
+def kpml_table(jd0, drv):
+    """The ThermoSwarm Kp forecast as it would have been issued at jd0, in the NOAA table layout."""
+    from observatory import kpml
+    if not _KP:
+        O = pd.read_parquet(ROOT / "store" / "drivers" / "omni_hourly.parquet").set_index("t")
+        _KP["H"] = kpml.omni_features(O)
+        _KP["m"] = kpml.KpForecaster.load(ROOT / "models" / "kp" / "A_2021")
+        D = None
+        f = ROOT / "store" / "drivers" / "donki_enlil.csv"
+        if f.exists():
+            D = pd.read_csv(f)
+            for c in ("completed", "arrival"):
+                D[c] = pd.to_datetime(D[c].astype(str).str.replace("Z", ""), errors="coerce")
+            D = D.dropna(subset=["completed", "arrival"])
+        _KP["D"] = D
+    t = pd.Timestamp((jd0 - 2440587.5) * 86400, unit="s")
+    issue = t.floor("3h")
+    kp = drv.three.kp[drv.three.index < issue]
+    X = kpml.build([issue], kp, drv.daily.f107, _KP["H"], _KP["D"], None, with_target=False)
+    Pq = _KP["m"].predict(X)
+    return pd.DataFrame(dict(issued=issue, valid=X.valid, kp_pred=Pq.q50.to_numpy()))
 _fc = ROOT / "store" / "drivers" / "swpc_kp_forecasts.csv"
 FCST = pd.read_csv(_fc, parse_dates=["issued", "valid"]) if _fc.exists() else None
 LEAD_EDGES = [0, 0.5, 1, 2, 3, 5, 7.01]
@@ -128,7 +153,9 @@ def run_one(args):
             if ONLY_FCST:
                 fit_info = {}
                 if FCST is not None and model is not None:
-                    if CAL:
+                    if KPML:
+                        drf = P.drivers_forecast(drv, jd0, kpml_table(jd0, drv))
+                    elif CAL:
                         # forecast bias and uncertainty learned from forecasts outside this period
                         tab = P.kp_forecast_errors(FCST, drv.three, exclude=(pd.Timestamp(win[1]) - pd.Timedelta("10D"),
                                                                              pd.Timestamp(win[2]) + pd.Timedelta("10D")))
