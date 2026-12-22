@@ -1,67 +1,67 @@
 {
  "prediction_times": 540,
- "false_alarm_rate": 0.011111111111111112,
+ "false_alarm_rate": 0.018518518518518517,
  "false_alarm_by_kind": {
-  "quiet": 0.008064516129032258,
-  "storm": 0.0136986301369863
+  "quiet": 0.016129032258064516,
+  "storm": 0.02054794520547945
  },
- "control_false_alarm_rate": 0.012448132780082987,
+ "control_false_alarm_rate": 0.02074688796680498,
  "detection": [
   {
    "case": "along",
    "dv_ms": 0.1,
    "n": 485,
-   "detected": 0.9257731958762887,
-   "median_delay_d": 0.431
+   "detected": 0.9484536082474226,
+   "median_delay_d": 0.353
   },
   {
    "case": "along",
    "dv_ms": 0.3,
    "n": 480,
-   "detected": 0.99375,
-   "median_delay_d": 0.191
+   "detected": 0.9895833333333334,
+   "median_delay_d": 0.154
   },
   {
    "case": "along",
    "dv_ms": 1.0,
    "n": 484,
-   "detected": 0.9979338842975206,
+   "detected": 0.993801652892562,
    "median_delay_d": 0.159
   },
   {
    "case": "along",
    "dv_ms": 3.0,
    "n": 486,
-   "detected": 0.9917695473251029,
+   "detected": 0.9897119341563786,
    "median_delay_d": 0.157
   },
   {
    "case": "random",
    "dv_ms": 0.1,
    "n": 484,
-   "detected": 0.6694214876033058,
-   "median_delay_d": 0.672
+   "detected": 0.7520661157024794,
+   "median_delay_d": 0.561
   },
   {
    "case": "random",
    "dv_ms": 0.3,
    "n": 486,
-   "detected": 0.8395061728395061,
-   "median_delay_d": 0.367
+   "detected": 0.8786008230452675,
+   "median_delay_d": 0.293
   },
   {
    "case": "random",
    "dv_ms": 1.0,
    "n": 487,
-   "detected": 0.9589322381930184,
-   "median_delay_d": 0.213
+   "detected": 0.9815195071868583,
+   "median_delay_d": 0.135
   },
   {
    "case": "random",
    "dv_ms": 3.0,
    "n": 487,
-   "detected": 0.9835728952772074,
-   "median_delay_d": 0.171
+   "detected": 0.9856262833675564,
+   "median_delay_d": 0.164
   }
  ],
  "horizon_days": 3.0
