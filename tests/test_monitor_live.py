@@ -52,13 +52,13 @@ def test_strong_impulse_with_partial_band_match_is_not_unexplained():
 def test_storm_classifier_parts_thresholds_and_reload(tmp_path):
     pytest.importorskip("xgboost")
     rng = np.random.default_rng(0)
-    n = 6000
+    n = 60000                    # the far classifier needs many rows per leaf (min_child_weight)
     X = pd.DataFrame(0.0, index=range(n), columns=kpml.FEATURES_BASE)
-    X = X.assign(issue=pd.Timestamp("2000-01-01") + pd.to_timedelta(np.arange(n) * 6, unit="h"),
+    X = X.assign(issue=pd.Timestamp("1980-01-01") + pd.to_timedelta(np.arange(n) * 6, unit="h"),
                  lead=rng.choice(np.arange(0, 72, 3), n).astype(float), a_1=rng.normal(size=n), cme_n=rng.integers(0, 3, n).astype(float))
     X["valid"] = X.issue + pd.to_timedelta(X.lead, unit="h")
     X["y"] = np.clip(2 + 2 * X.a_1 + 0.3 * rng.normal(size=n), 0, 9)
-    m = kpml.KpForecaster.train(X, False, n_estimators=20)
+    m = kpml.KpForecaster.train(X, False, n_estimators=60)
     assert len(m.meta["storm_thresholds"]) == 4 and all(0 < t < 1 for t in m.meta["storm_thresholds"])
     assert "cme_n" not in m.meta["quantile_features"]
     p = m.predict(X)
