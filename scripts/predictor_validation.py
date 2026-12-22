@@ -63,7 +63,17 @@ def kpml_table(jd0, drv):
     kp = drv.three.kp[drv.three.index < issue]
     X = kpml.build([issue], kp, drv.daily.f107, _KP["H"], _KP["D"], None, with_target=False)
     Pq = _KP["m"].predict(X)
-    return pd.DataFrame(dict(issued=issue, valid=X.valid, kp_pred=Pq.q50.to_numpy()))
+    tab = pd.DataFrame(dict(issued=issue, valid=X.valid, kp_pred=Pq.q50.to_numpy()))
+    # hybrid: ThermoSwarm for the first 24 h (where it beats NOAA, storms included), NOAA's issued
+    # forecast beyond (where NOAA's view of eruptions on the Sun wins)
+    if FCST is not None:
+        f = FCST[(FCST.issued <= t) & (FCST.issued > t - pd.Timedelta("36h"))]
+        if len(f):
+            f = f[f.issued == f.issued.max()].drop_duplicates("valid").set_index("valid").kp_pred
+            late = (tab.valid - issue) >= pd.Timedelta("24h")
+            nv = f.reindex(tab.valid[late]).to_numpy()
+            tab.loc[late, "kp_pred"] = np.where(np.isnan(nv), tab.loc[late, "kp_pred"], nv)
+    return tab
 _fc = ROOT / "store" / "drivers" / "swpc_kp_forecasts.csv"
 FCST = pd.read_csv(_fc, parse_dates=["issued", "valid"]) if _fc.exists() else None
 LEAD_EDGES = [0, 0.5, 1, 2, 3, 5, 7.01]
