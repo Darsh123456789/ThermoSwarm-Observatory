@@ -1,4 +1,310 @@
 {
+ "pred_kpmlp": {
+  "label": "AI density + ThermoSwarm Kp forecast for all 3 days (no NOAA input), blended with SGP4",
+  "samples": 366328,
+  "median_sgp4_km": 3.404984474182129,
+  "median_blend_km": 2.8944536294967014,
+  "share_better_than_sgp4": 0.6117877967286148,
+  "median_ratio_to_sgp4": 0.8649343066800954,
+  "by_lead": [
+   {
+    "lb": "(0.0, 0.25]",
+    "sgp4_km": 0.5428000092506409,
+    "blend_km": 0.318,
+    "share_better": 0.7497
+   },
+   {
+    "lb": "(0.25, 0.5]",
+    "sgp4_km": 0.5608000159263611,
+    "blend_km": 0.3673,
+    "share_better": 0.6988
+   },
+   {
+    "lb": "(0.5, 1.0]",
+    "sgp4_km": 0.6617000102996826,
+    "blend_km": 0.5258,
+    "share_better": 0.6435
+   },
+   {
+    "lb": "(1.0, 1.5]",
+    "sgp4_km": 0.9521999955177307,
+    "blend_km": 0.8189,
+    "share_better": 0.6011
+   },
+   {
+    "lb": "(1.5, 2.0]",
+    "sgp4_km": 1.3878999948501587,
+    "blend_km": 1.2698,
+    "share_better": 0.5977
+   },
+   {
+    "lb": "(2.0, 3.0]",
+    "sgp4_km": 2.4010000228881836,
+    "blend_km": 2.2554,
+    "share_better": 0.6099
+   },
+   {
+    "lb": "(3.0, 4.0]",
+    "sgp4_km": 4.6092000007629395,
+    "blend_km": 4.2104,
+    "share_better": 0.6141
+   },
+   {
+    "lb": "(4.0, 5.0]",
+    "sgp4_km": 7.5503997802734375,
+    "blend_km": 6.5011,
+    "share_better": 0.6023
+   },
+   {
+    "lb": "(5.0, 7.01]",
+    "sgp4_km": 13.017000198364258,
+    "blend_km": 12.1944,
+    "share_better": 0.5868
+   }
+  ],
+  "by_window": [
+   {
+    "window": "2024-05 G5 (Gannon)",
+    "kind": "storm",
+    "sgp4_km": 4.415200233459473,
+    "blend_km": 4.4092
+   },
+   {
+    "window": "2024-10 G4",
+    "kind": "storm",
+    "sgp4_km": 10.00879955291748,
+    "blend_km": 8.8569
+   },
+   {
+    "window": "2025-01 G4 (IV&V week)",
+    "kind": "storm",
+    "sgp4_km": 6.568600177764893,
+    "blend_km": 5.7405
+   },
+   {
+    "window": "2025-03 quiet",
+    "kind": "quiet",
+    "sgp4_km": 2.6607000827789307,
+    "blend_km": 2.01
+   },
+   {
+    "window": "2025-06 G4",
+    "kind": "storm",
+    "sgp4_km": 2.186199903488159,
+    "blend_km": 1.78
+   },
+   {
+    "window": "2025-08 quiet",
+    "kind": "quiet",
+    "sgp4_km": 1.28410005569458,
+    "blend_km": 1.0637
+   },
+   {
+    "window": "2025-11 G4",
+    "kind": "storm",
+    "sgp4_km": 5.992599964141846,
+    "blend_km": 5.5019
+   },
+   {
+    "window": "2026-02 quiet",
+    "kind": "quiet",
+    "sgp4_km": 4.010700225830078,
+    "blend_km": 2.9284
+   }
+  ],
+  "by_kind_lead": [
+   {
+    "kind": "quiet",
+    "lb2": "(0.0, 1.0]",
+    "sgp4_km": 0.5608999729156494,
+    "blend_km": 0.3882
+   },
+   {
+    "kind": "quiet",
+    "lb2": "(1.0, 3.0]",
+    "sgp4_km": 1.2230000495910645,
+    "blend_km": 1.0774
+   },
+   {
+    "kind": "quiet",
+    "lb2": "(3.0, 7.01]",
+    "sgp4_km": 6.043399810791016,
+    "blend_km": 4.7155
+   },
+   {
+    "kind": "storm",
+    "lb2": "(0.0, 1.0]",
+    "sgp4_km": 0.6335999965667725,
+    "blend_km": 0.4456
+   },
+   {
+    "kind": "storm",
+    "lb2": "(1.0, 3.0]",
+    "sgp4_km": 2.0362000465393066,
+    "blend_km": 1.9416
+   },
+   {
+    "kind": "storm",
+    "lb2": "(3.0, 7.01]",
+    "sgp4_km": 12.838199615478516,
+    "blend_km": 11.9048
+   }
+  ],
+  "mean_ratio_over_leads": 0.829000095816379
+ },
+ "pred_kpml": {
+  "label": "operational: AI density + ThermoSwarm Kp forecast (0-24 h) and NOAA's (beyond), blended with SGP4",
+  "samples": 366328,
+  "median_sgp4_km": 3.404984474182129,
+  "median_blend_km": 2.9399523909333554,
+  "share_better_than_sgp4": 0.6115393854687602,
+  "median_ratio_to_sgp4": 0.8609650326648786,
+  "by_lead": [
+   {
+    "lb": "(0.0, 0.25]",
+    "sgp4_km": 0.5428000092506409,
+    "blend_km": 0.318,
+    "share_better": 0.7497
+   },
+   {
+    "lb": "(0.25, 0.5]",
+    "sgp4_km": 0.5608000159263611,
+    "blend_km": 0.3676,
+    "share_better": 0.6985
+   },
+   {
+    "lb": "(0.5, 1.0]",
+    "sgp4_km": 0.6617000102996826,
+    "blend_km": 0.5259,
+    "share_better": 0.6441
+   },
+   {
+    "lb": "(1.0, 1.5]",
+    "sgp4_km": 0.9521999955177307,
+    "blend_km": 0.8177,
+    "share_better": 0.6028
+   },
+   {
+    "lb": "(1.5, 2.0]",
+    "sgp4_km": 1.3878999948501587,
+    "blend_km": 1.2775,
+    "share_better": 0.6044
+   },
+   {
+    "lb": "(2.0, 3.0]",
+    "sgp4_km": 2.4010000228881836,
+    "blend_km": 2.2085,
+    "share_better": 0.6212
+   },
+   {
+    "lb": "(3.0, 4.0]",
+    "sgp4_km": 4.6092000007629395,
+    "blend_km": 4.1791,
+    "share_better": 0.633
+   },
+   {
+    "lb": "(4.0, 5.0]",
+    "sgp4_km": 7.5503997802734375,
+    "blend_km": 6.8086,
+    "share_better": 0.5962
+   },
+   {
+    "lb": "(5.0, 7.01]",
+    "sgp4_km": 13.017000198364258,
+    "blend_km": 13.4109,
+    "share_better": 0.5718
+   }
+  ],
+  "by_window": [
+   {
+    "window": "2024-05 G5 (Gannon)",
+    "kind": "storm",
+    "sgp4_km": 4.415200233459473,
+    "blend_km": 4.5183
+   },
+   {
+    "window": "2024-10 G4",
+    "kind": "storm",
+    "sgp4_km": 10.00879955291748,
+    "blend_km": 8.7023
+   },
+   {
+    "window": "2025-01 G4 (IV&V week)",
+    "kind": "storm",
+    "sgp4_km": 6.568600177764893,
+    "blend_km": 5.4325
+   },
+   {
+    "window": "2025-03 quiet",
+    "kind": "quiet",
+    "sgp4_km": 2.6607000827789307,
+    "blend_km": 1.899
+   },
+   {
+    "window": "2025-06 G4",
+    "kind": "storm",
+    "sgp4_km": 2.186199903488159,
+    "blend_km": 1.7648
+   },
+   {
+    "window": "2025-08 quiet",
+    "kind": "quiet",
+    "sgp4_km": 1.28410005569458,
+    "blend_km": 1.079
+   },
+   {
+    "window": "2025-11 G4",
+    "kind": "storm",
+    "sgp4_km": 5.992599964141846,
+    "blend_km": 5.4691
+   },
+   {
+    "window": "2026-02 quiet",
+    "kind": "quiet",
+    "sgp4_km": 4.010700225830078,
+    "blend_km": 3.0812
+   }
+  ],
+  "by_kind_lead": [
+   {
+    "kind": "quiet",
+    "lb2": "(0.0, 1.0]",
+    "sgp4_km": 0.5608999729156494,
+    "blend_km": 0.3881
+   },
+   {
+    "kind": "quiet",
+    "lb2": "(1.0, 3.0]",
+    "sgp4_km": 1.2230000495910645,
+    "blend_km": 1.087
+   },
+   {
+    "kind": "quiet",
+    "lb2": "(3.0, 7.01]",
+    "sgp4_km": 6.043399810791016,
+    "blend_km": 5.1471
+   },
+   {
+    "kind": "storm",
+    "lb2": "(0.0, 1.0]",
+    "sgp4_km": 0.6335999965667725,
+    "blend_km": 0.4455
+   },
+   {
+    "kind": "storm",
+    "lb2": "(1.0, 3.0]",
+    "sgp4_km": 2.0362000465393066,
+    "blend_km": 1.9025
+   },
+   {
+    "kind": "storm",
+    "lb2": "(3.0, 7.01]",
+    "sgp4_km": 12.838199615478516,
+    "blend_km": 11.7971
+   }
+  ],
+  "mean_ratio_over_leads": 0.8415312109866792
+ },
  "pred_fcst2+pred_fcst": {
   "label": "operational: AI density + NOAA Kp forecast, bias-corrected and as issued, blended with SGP4",
   "samples": 366328,
