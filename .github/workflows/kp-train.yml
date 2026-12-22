@@ -1,0 +1,32 @@
+name: kp-train
+
+# Trains and scores the ThermoSwarm Kp forecaster (OMNI solar wind, DONKI CME simulations, NOAA
+# forecasts as issued); commits the scores and the operational models.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Train
+        env:
+          KP_START: "1996-01-01"
+        run: python scripts/kp_train.py
+      - name: Commit
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/drivers/kp_forecaster_eval.json models/kp
+          git diff --cached --quiet && exit 0
+          git commit -m "Kp forecaster trained and scored"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done

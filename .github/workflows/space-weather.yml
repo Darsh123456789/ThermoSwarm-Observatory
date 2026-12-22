@@ -1,0 +1,35 @@
+name: space-weather
+
+# Every 3 hours: the ThermoSwarm Kp forecast for the next 72 h beside NOAA's, logged for live scoring.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "52 */3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: space-weather
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Refresh drivers and forecast
+        run: python -m observatory.space_weather
+      - name: Commit
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/drivers/kp_forecast_log.csv docs/feed/space_weather.json store/drivers_3h.csv store/drivers_daily.csv
+          git diff --cached --quiet && exit 0
+          git commit -m "Space-weather forecast"
+          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done

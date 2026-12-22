@@ -70,6 +70,9 @@ def forecast(now=None, model_dir=None):
     P = kpml.KpForecaster.load(md).predict(X)
     out = pd.DataFrame(dict(issue=X.issue, valid=X.valid, lead=X.lead, q10=P.q10.round(2), q50=P.q50.round(2),
                             q90=P.q90.round(2), noaa_kp=X.noaa_kp, model="B" if use_noaa else "A"))
+    if "p_storm" in P:
+        out["p_storm"] = P.p_storm.round(3)
+        out["storm_warning"] = P.storm_warning
     return out
 
 
