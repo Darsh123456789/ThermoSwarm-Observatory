@@ -37,4 +37,12 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:                                                    # keep the failure visible in the feed
+        import traceback
+        f = C.ROOT / "docs" / "feed" / "space_weather_error.txt"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(traceback.format_exc())
+        print(traceback.format_exc())
+        sys.exit(0)
