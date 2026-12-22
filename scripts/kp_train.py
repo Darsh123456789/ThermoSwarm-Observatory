@@ -108,6 +108,9 @@ def main():
     teB = pd.concat([p[0] for p in parts])
     PB = pd.concat([p[1] for p in parts])
     res["B_test_2024_on"] = by_lead(teB, PB, "B")
+    keep = teB[["issue", "valid", "lead", "y", "noaa_kp", "noaa_age_h", "kp0"]].join(PB[["q10", "q50", "q90", "p_storm", "storm_warning"]])
+    keep.astype({c: "float32" for c in keep.columns if keep[c].dtype.kind == "f"}).to_parquet(
+        ROOT / "store" / "drivers" / "kp_test_predictions.parquet", index=False)          # for kp_significance.py
     # A on exactly B's rows, for a like-for-like comparison
     res["A_on_B_rows"] = by_lead(teB, A.predict(teB), "A on B rows")
 

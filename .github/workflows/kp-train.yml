@@ -21,12 +21,12 @@ jobs:
       - name: Train
         env:
           KP_START: "1996-01-01"
-        run: python scripts/kp_train.py
+        run: python scripts/kp_train.py && python scripts/kp_significance.py
       - name: Commit
         run: |
           git config user.name  "observatory-bot"
           git config user.email "observatory-bot@users.noreply.github.com"
-          git add store/drivers/kp_forecaster_eval*.json models/kp
+          git add store/drivers/kp_*.json store/drivers/kp_test_predictions.parquet models/kp
           git diff --cached --quiet && exit 0
           git commit -m "Kp forecaster trained and scored"
           for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done
