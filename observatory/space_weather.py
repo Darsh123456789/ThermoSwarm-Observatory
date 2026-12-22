@@ -32,6 +32,9 @@ def main():
     f = C.ROOT / "docs" / "feed" / "space_weather.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(out, indent=1, default=float))
+    err = f.parent / "space_weather_error.txt"
+    if err.exists():
+        err.unlink()
     print(json.dumps({k: v for k, v in out.items() if k != "forecast"}, default=float))
     return 0
 
