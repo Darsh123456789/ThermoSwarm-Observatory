@@ -9,3 +9,6 @@ store/discos/
 
 # raw Space-Track element sets (user agreement: never redistributed)
 store/breakup/cache/
+
+# NASA JSC ephemerides from Space-Track (never redistributed)
+store/jsc/cache/

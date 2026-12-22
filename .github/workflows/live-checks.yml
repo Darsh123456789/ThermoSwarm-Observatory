@@ -1,0 +1,33 @@
+name: live-checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pypdf
+      - env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+          CDSE_USER: ${{ secrets.COPERNICUS_USER }}
+          CDSE_PASS: ${{ secrets.COPERNICUS_PASS }}
+        run: python scripts/live_checks.py
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/resources/live_checks.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Live checks of the contributed modules"
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done
