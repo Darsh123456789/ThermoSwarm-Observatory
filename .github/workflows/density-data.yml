@@ -5,8 +5,6 @@ name: density-data
 # (ESA open data; attribution in the release notes).
 on:
   workflow_dispatch:
-  push:
-    paths: [scripts/density_dataset.py, .github/workflows/density-data.yml]
 
 permissions:
   contents: write

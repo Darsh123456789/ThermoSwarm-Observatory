@@ -4,8 +4,6 @@ name: resource-probe
 # Records secret NAMES and pass/fail only (store/resources/status.json); never values or data.
 on:
   workflow_dispatch:
-  push:
-    paths: [scripts/resource_probe.py, .github/workflows/resource-probe.yml]
 
 permissions:
   contents: write

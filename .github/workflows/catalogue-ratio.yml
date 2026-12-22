@@ -4,8 +4,6 @@ name: catalogue-ratio
 # Element sets stay on the runner; only the altitude-band series is committed.
 on:
   workflow_dispatch:
-  push:
-    paths: [scripts/catalogue_ratio_history.py, .github/workflows/catalogue-ratio.yml]
 
 permissions:
   contents: write

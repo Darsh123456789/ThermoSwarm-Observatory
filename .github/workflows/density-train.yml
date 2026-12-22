@@ -5,11 +5,6 @@ name: density-train
 # ThermoSwarm-Observatory-Restricted when RESTRICTED_REPO_TOKEN is set (else a workflow artifact).
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["density-data", "catalogue-ratio"]
-    types: [completed]
-  push:
-    paths: [scripts/density_train.py, observatory/density_ml.py]
 
 permissions:
   contents: write

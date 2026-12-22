@@ -5,8 +5,6 @@ name: truth-validation
 # statistics are committed (store/truth/).
 on:
   workflow_dispatch:
-  push:
-    paths: [scripts/truth_validation.py, observatory/truth.py, .github/workflows/truth-validation.yml]
 
 permissions:
   contents: write
