@@ -6,3 +6,6 @@ map/
 
 # not redistributable (ESA DISCOS terms); restored from the Actions cache in workflows
 store/discos/
+
+# raw Space-Track element sets (user agreement: never redistributed)
+store/breakup/cache/

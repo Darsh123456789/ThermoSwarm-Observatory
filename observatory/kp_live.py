@@ -41,6 +41,14 @@ def _dst(url):
     return pd.to_numeric(d.set_index("t").dst, errors="coerce")
 
 
+def merge_hourly(old, new):
+    """New hours replace stored ones, except the first new hour: the 1-day file starts inside it, so a
+    stored average of the whole hour is better."""
+    keep = old.index.isin(new.index[:1]) | ~old.index.isin(new.index)
+    old = old[keep]
+    return pd.concat([old, new[~new.index.isin(old.index)]]).sort_index()
+
+
 def realtime_hourly():
     """Hourly solar wind in the OMNI layout (B, By_gsm, Bz_gsm, V, N, T, Pdyn, Dst) from the last
     day of real-time 1-minute data, appended to a rolling local store so that a full day is kept."""
@@ -53,11 +61,10 @@ def realtime_hourly():
         h["Dst"] = _dst(DST).resample("1h").mean().reindex(h.index).ffill()
     except Exception:                                                    # noqa: BLE001
         h["Dst"] = np.nan
-    h.index = h.index + pd.Timedelta("1h")              # hour average known at the end of the hour
+    # an hour is labelled by its start, as in OMNI: kpml.build reads label T - 1h, i.e. T-1h .. T
     store = C.STORE / "drivers" / "rtsw_hourly.csv"
     if store.exists():
-        old = pd.read_csv(store, index_col=0, parse_dates=True)
-        h = pd.concat([old[~old.index.isin(h.index)], h]).sort_index()
+        h = merge_hourly(pd.read_csv(store, index_col=0, parse_dates=True), h)
     h = h[h.index > h.index.max() - pd.Timedelta("30D")]
     store.parent.mkdir(parents=True, exist_ok=True)
     h.to_csv(store)
@@ -83,7 +90,9 @@ def forecast(now=None, model_dir=None):
             D[c] = pd.to_datetime(D[c].astype(str).str.replace("Z", ""), errors="coerce")
         D = D.dropna(subset=["completed", "arrival"])
     F = noaa_forecasts()
-    X = kpml.build([issue], kp.reindex(pd.date_range(kp.index.min(), issue + pd.Timedelta("3D"), freq="3h")),
+    # the newest interval can still be missing from the nowcast: carry the last known Kp (at most 6 h)
+    kp = kp.reindex(pd.date_range(kp.index.min(), issue - pd.Timedelta("3h"), freq="3h")).ffill(limit=2)
+    X = kpml.build([issue], kp,
                    daily.f107, H, D, F, with_target=False)
     use_noaa = X.noaa_kp.notna().all()
     md = model_dir or (C.ROOT / "models" / "kp" / ("B" if use_noaa else "A"))

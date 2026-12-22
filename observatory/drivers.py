@@ -40,7 +40,7 @@ def parse_gfz(text):
     idx = pd.date_range(d.index[0], periods=len(kp), freq="3h")
     three = pd.DataFrame({"kp": kp, "ap": ap}, index=idx).dropna()
     daily = pd.DataFrame({"Ap": d.Ap, "f107": d.f107.where(d.f107 > 0)})
-    daily["f107"] = daily.f107.interpolate().ffill()
+    daily["f107"] = daily.f107.ffill()                                    # past values only (causal)
     daily["f107a"] = daily.f107.rolling(81, min_periods=27).mean()          # trailing (causal)
     daily["Ap"] = daily.Ap.fillna(three.ap.resample("1D").mean())
     return three, daily.dropna(subset=["f107"])

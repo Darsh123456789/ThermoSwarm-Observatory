@@ -23,7 +23,7 @@ QUANTILES = (0.1, 0.5, 0.9)
 
 def omni_features(O):
     """Hourly solar-wind features (causal rolling windows)."""
-    O = O.sort_index().interpolate(limit=3)
+    O = O.sort_index().ffill(limit=3)              # past values only: interpolation would use the future
     clock = np.arctan2(O.By_gsm, O.Bz_gsm)
     O = O.assign(newell=(O.V.clip(lower=0) ** (4 / 3)) * (np.hypot(O.By_gsm, O.Bz_gsm) ** (2 / 3))
                  * np.abs(np.sin(clock / 2)) ** (8 / 3))
@@ -55,7 +55,7 @@ def donki_features(issue, valid, D):
     order = np.argsort(comp)
     comp, arr, kp, spd, gl = comp[order], arr[order], kp[order], spd[order], gl[order]
     for k in range(len(iss)):
-        n = np.searchsorted(comp, iss[k], side="right")
+        n = np.searchsorted(comp, iss[k], side="left")
         n0 = np.searchsorted(comp, iss[k] - 10 * 86400)
         if n == n0:
             continue
@@ -74,12 +74,12 @@ def donki_features(issue, valid, D):
 
 
 def noaa_features(issue, valid, F):
-    """The NOAA forecast for each valid time from the latest issue at or before the issue time."""
+    """The NOAA forecast for each valid time from the latest issue before the issue time."""
     if F is None or not len(F):
         return pd.DataFrame({"noaa_kp": np.nan, "noaa_age_h": np.nan}, index=range(len(issue)))
     iss_list = np.sort(F.issued.unique())
-    pos = np.searchsorted(iss_list, np.asarray(issue, "datetime64[ns]"), side="right") - 1
-    used = np.where(pos >= 0, iss_list[np.clip(pos, 0, None)], np.datetime64("NaT"))
+    pos = np.searchsorted(iss_list, np.asarray(issue, "datetime64[ns]"), side="left") - 1
+    used = np.where(pos >= 0, iss_list[np.clip(pos, 0, None)], np.datetime64("NaT", "ns"))
     look = F.drop_duplicates(["issued", "valid"], keep="last").set_index(["issued", "valid"]).kp_pred
     key = pd.MultiIndex.from_arrays([pd.DatetimeIndex(used), pd.DatetimeIndex(valid)])
     v = look.reindex(key).to_numpy()
@@ -91,7 +91,7 @@ def build(issue_times, kp, f107_daily, H, D=None, F=None, leads=LEADS_H, with_ta
     """Rows (issue time x lead) with features and, if with_target, the observed Kp."""
     T = pd.DatetimeIndex(issue_times)
     base = pd.DataFrame(index=T)
-    k1 = kp.shift(1)
+    k1 = kp.shift(freq="3h")                         # by time, so a history ending at T - 3h still reaches T
     base["kp0"] = k1.reindex(T).to_numpy()
     base["kpmax24"] = k1.rolling(8, min_periods=1).max().reindex(T).to_numpy()
     base["kpmean24"] = k1.rolling(8, min_periods=1).mean().reindex(T).to_numpy()

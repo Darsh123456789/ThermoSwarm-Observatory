@@ -43,7 +43,7 @@ def residuals(fit, tles_new, unc_fn=None, per_set=3):
         Pd = 2 * np.pi / s.no_kozai / 1440.0
         jd = ep + np.linspace(-Pd / 4, Pd / 4, per_set)
         e, r, v = s.sgp4_array(np.floor(jd), jd - np.floor(jd))
-        ok = e == 0
+        ok = (e == 0) & (jd >= fit.jd0)              # the prediction starts at the fit epoch
         if not ok.any():
             continue
         tq = (jd[ok] - fit.jd0) * 86400.0
@@ -52,10 +52,12 @@ def residuals(fit, tles_new, unc_fn=None, per_set=3):
         tt, st = fit.predict(tq.max() + 120)
         pr = P.hermite(tt, st, tq)[:, 0]
         rh, th, nh = P.rtn(r[ok], v[ok])
-        d = pr - r[ok]
-        drtn = np.c_[np.einsum("ij,ij->i", d, rh), np.einsum("ij,ij->i", d, th), np.einsum("ij,ij->i", d, nh)].mean(axis=0)
+        d = r[ok] - pr
+        dq = np.c_[np.einsum("ij,ij->i", d, rh), np.einsum("ij,ij->i", d, th), np.einsum("ij,ij->i", d, nh)]
+        drtn = dq.mean(axis=0)
         sp = unc_fn(np.array([tq.mean()]))[0] if unc_fn is not None else np.zeros(3)
-        z = drtn / np.sqrt(sp ** 2 + SIG_OBS ** 2)
+        # rms over the samples: a plane change oscillates over the orbit and its mean can vanish
+        z = np.copysign(np.sqrt((dq ** 2).mean(axis=0)), drtn) / np.sqrt(sp ** 2 + SIG_OBS ** 2)
         out.append(dict(epoch_jd=ep, lead_d=(ep - fit.jd0), d_rtn_km=drtn, sigma_pred_km=sp, z_rtn=z,
                         chi2=float(z @ z)))
     return out
@@ -90,6 +92,24 @@ def band_offsets(dev_rows, alt_edges=(150, 300, 350, 400, 450, 500, 550, 600, 70
                              n=g.size())).reset_index()
 
 
+def band_offset_at(rows, alt_km, lead_d, norad=None, half_km=25.0, max_dlead_d=0.35, min_objects=5):
+    """Common along-track offset (median, MAD in km) of the objects within half_km of alt_km, each taken
+    at its element set nearest in lead time to lead_d: drag offsets grow with lead time, so sets of
+    different age must not be mixed. rows: dicts norad, alt_km, lead_d, dT_km. The object itself is left
+    out. (None, None) with fewer than min_objects."""
+    best = {}
+    for x in rows:
+        gap = abs(x["lead_d"] - lead_d)
+        if x["norad"] == norad or abs(x["alt_km"] - alt_km) > half_km or gap > max_dlead_d:
+            continue
+        if x["norad"] not in best or gap < best[x["norad"]][0]:
+            best[x["norad"]] = (gap, x["dT_km"])
+    if len(best) < min_objects:
+        return None, None
+    d = np.array([b[1] for b in best.values()])
+    return float(np.median(d)), float(np.median(np.abs(d - np.median(d))))
+
+
 def attribute(dev, sigma_T_km, band_dT_km=None, band_mad_km=None, impulse=None, dv_floor_ms=1.0,
               lnB_change=None, lnB_sigma=None, can_manoeuvre=None, plan_dev_km=None, plan_sigma_km=None):
     """Most likely cause of a deviation and the evidence for each. Inputs that are unknown are None.
@@ -100,7 +120,8 @@ def attribute(dev, sigma_T_km, band_dT_km=None, band_mad_km=None, impulse=None, 
     sigma; can_manoeuvre: active payload with propulsion; plan_*: offset from the operator's plan."""
     ev = {}
     dT = dev["d_rtn_km"][1]
-    if band_dT_km is not None and np.isfinite(band_dT_km):
+    # density only acts along-track: without a significant dT there is nothing for it to explain
+    if band_dT_km is not None and np.isfinite(band_dT_km) and abs(dT) > 2 * sigma_T_km:
         spread = np.hypot(sigma_T_km, 1.4826 * (band_mad_km or 0.0))
         ev["atmosphere"] = float(abs(dT - band_dT_km) / max(spread, 1e-3))   # small = consistent with band
     if impulse is not None and impulse.get("dv_ms") is not None:
@@ -110,12 +131,12 @@ def attribute(dev, sigma_T_km, band_dT_km=None, band_mad_km=None, impulse=None, 
     if lnB_change is not None and lnB_sigma:
         ev["drag_change_z"] = float(lnB_change / lnB_sigma)
     if plan_dev_km is not None and plan_sigma_km:
-        ev["plan_z"] = float(plan_dev_km / plan_sigma_km)
+        ev["plan_z"] = float(abs(plan_dev_km) / plan_sigma_km)
 
     cause, conf = "unexplained", 0.0
     if "plan_z" in ev and ev["plan_z"] > 3:
         cause, conf = "departed from operator plan", min(1.0, ev["plan_z"] / 6)
-    if ev.get("impulse_snr", 0) > 3 and ev.get("atmosphere", 99) > 3:
+    if ev.get("impulse_snr", 0) > 3 and ev.get("atmosphere", 99) > 2:
         cause = "manoeuvre" if can_manoeuvre else ("impact or fragmentation" if can_manoeuvre is False else "impulse (manoeuvre or impact)")
         conf = min(1.0, ev["impulse_snr"] / 8)
     elif ev.get("atmosphere", 99) <= 2:

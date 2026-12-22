@@ -20,7 +20,7 @@ EDGES = [0, 0.25, 0.5, 1, 1.5, 2, 3, 4, 5, 7.01]
 class Blend:
     def __init__(self, weights=None, variants=("pred_ml",)):
         self.variants = list(variants) if not isinstance(variants, str) else [variants]
-        w = weights or [[0.5] * len(self.variants)] * (len(EDGES) - 1)
+        w = weights or [[0.5 / len(self.variants)] * len(self.variants)] * (len(EDGES) - 1)
         self.weights = [list(x) if isinstance(x, (list, tuple)) else [x] for x in w]
 
     @property
@@ -79,4 +79,6 @@ class Blend:
     @classmethod
     def from_json(cls, s):
         d = json.loads(s)
+        if d.get("edges", EDGES) != EDGES:
+            raise ValueError("blend weights were fitted on other lead-time bins")
         return cls(d["weights"], d.get("variants") or [d.get("variant", "pred_ml")])

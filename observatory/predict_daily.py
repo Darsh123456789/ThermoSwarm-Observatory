@@ -300,17 +300,14 @@ def deviation_monitor(hist, now, max_age_d=2.5):
                              n_sets=v["n_sets"], deviated=bool(v["deviated"]), z_max=float(v.get("z_max", np.nan)),
                              first_dev_jd=float(v.get("first_epoch_jd", np.nan)), alt_km=alt,
                              watch=bool(getattr(r, "watch", False))))
-        rows_band.append(dict(alt_km=alt, day=0, dT_km=res[-1]["d_rtn_km"][1]))
+        rows_band += [dict(norad=int(r.norad), alt_km=alt, lead_d=x["lead_d"], dT_km=float(x["d_rtn_km"][1])) for x in res]
         if v["deviated"]:
             alerts.append(dict(norad=int(r.norad), alt_km=round(alt, 1), **{k: v[k] for k in ("lead_d", "z_max", "chi2", "d_rtn_km")},
-                               sigma_T_km=float(res[0]["sigma_pred_km"][1])))
+                               sigma_T_km=next(float(x["sigma_pred_km"][1]) for x in res if x["epoch_jd"] == v["first_epoch_jd"])))
     # attribute with the band's common along-track offset
-    from .deviation import band_offsets
-    bo = band_offsets(rows_band)
+    from .deviation import band_offset_at
     for a in alerts:
-        b = bo[(bo.band.apply(lambda x: x.left < a["alt_km"] <= x.right))] if len(bo) else bo
-        bd = float(b.median_dT_km.iloc[0]) if len(b) and b.n.iloc[0] >= 5 else None
-        bm = float(b.mad_dT_km.iloc[0]) if len(b) and b.n.iloc[0] >= 5 else None
+        bd, bm = band_offset_at(rows_band, a["alt_km"], a["lead_d"], a["norad"])
         a.update(attribute(dict(d_rtn_km=a["d_rtn_km"]), a["sigma_T_km"], bd, bm))
     if outcomes:                       # history for scoring against operator-reported manoeuvres
         hf = C.STORE / "predictor" / "deviation_tests.parquet"

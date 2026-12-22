@@ -13,7 +13,12 @@ def parse(text, issued):
     if not m:
         return []
     y = int(m.group(5))                                        # the year belongs to the last day
-    d0 = pd.Timestamp(year=y, month=MON[m.group(3)], day=int(m.group(4))) - pd.Timedelta("2D")
+    try:
+        d0 = pd.Timestamp(year=y, month=MON[m.group(3)], day=int(m.group(4))) - pd.Timedelta("2D")
+    except (KeyError, ValueError):
+        return []
+    if (d0.month, d0.day) != (MON.get(m.group(1)), int(m.group(2))):
+        return []                                              # not a 3-day table: columns cannot be dated
     rows = []
     for line in text[m.end():].splitlines():
         r = re.match(r"\s*(\d{2})-(\d{2})UT\s+(.*)", line)
@@ -21,8 +26,12 @@ def parse(text, issued):
             if rows and line.strip() == "":
                 break
             continue
-        vals = re.findall(r"(\d+(?:\.\d+)?)", re.sub(r"\(G\d\)", "", r.group(3)))
-        for k, v in enumerate(vals[:3]):
+        vals = re.sub(r"\(G\d\)", "", r.group(3)).split()
+        if len(vals) != 3:                                     # a cell is missing: which day is unknown
+            continue
+        for k, v in enumerate(vals):
+            if not re.fullmatch(r"\d+(\.\d+)?", v) or float(v) > 9:
+                continue
             rows.append(dict(issued=issued, valid=d0 + pd.Timedelta(days=k, hours=int(r.group(1))), kp_pred=float(v)))
     return rows
 
@@ -32,8 +41,11 @@ def issued_from_text(text):
     m = re.search(r":Issued:\s+(\d{4}) ([A-Z][a-z]{2}) (\d{1,2}) (\d{2})(\d{2}) UTC", text)
     if not m:
         return None
-    return pd.Timestamp(year=int(m.group(1)), month=MON[m.group(2)], day=int(m.group(3)),
-                        hour=int(m.group(4)), minute=int(m.group(5)))
+    try:
+        return pd.Timestamp(year=int(m.group(1)), month=MON[m.group(2)], day=int(m.group(3)),
+                            hour=int(m.group(4)), minute=int(m.group(5)))
+    except (KeyError, ValueError):
+        return None
 
 
 def live():
