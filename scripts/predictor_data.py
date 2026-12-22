@@ -16,7 +16,9 @@ sys.path.insert(0, str(ROOT))
 from observatory import truth as T                                       # noqa: E402
 from observatory.spacetrack import SpaceTrack                            # noqa: E402
 sys.path.insert(0, str(ROOT / "scripts"))
-from truth_validation import GFZ_ALL, WINDOWS, truth_for                 # noqa: E402
+from truth_validation import GFZ_ALL, HOLDOUT_WINDOWS, WINDOWS, truth_for  # noqa: E402
+
+HOLDOUT = os.environ.get("HOLDOUT", "0") == "1"      # docs/predictor_holdout_plan.md
 
 LEAD_IN = pd.Timedelta("5D")
 
@@ -39,7 +41,10 @@ def main():
         sats[int(s1c[0]["NORAD_CAT_ID"])] = ("Sentinel-1C", "cdse", "S1C")
     except Exception as ex:                                              # noqa: BLE001
         log("Sentinel-1C lookup failed:", ex)
-    for k, (label, a, b, kind) in enumerate(WINDOWS):
+    everything = dict(sats, **T.HOLDOUT_SATS)
+    for k, (label, a, b, kind) in enumerate(WINDOWS + HOLDOUT_WINDOWS if HOLDOUT else WINDOWS):
+        if HOLDOUT:                                  # unseen satellites everywhere, all satellites in unseen periods
+            sats = T.HOLDOUT_SATS if k < len(WINDOWS) else everything
         t0, t1 = pd.Timestamp(a) - LEAD_IN, pd.Timestamp(b) + pd.Timedelta("1D")
         tles = st.gp_history(sorted(sats), f"{t0:%Y-%m-%d}", f"{t1:%Y-%m-%d}",
                              predicates="NORAD_CAT_ID,EPOCH,TLE_LINE1,TLE_LINE2")

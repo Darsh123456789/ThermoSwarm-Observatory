@@ -1,0 +1,70 @@
+name: holdout-test
+
+# Held-out test of the frozen Predictor (docs/predictor_holdout_plan.md): 14 periods x 3 Kp drivers.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  window:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        w: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        kpml: ["0", "1", "pure"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/predictor_data
+          key: holdout-data-
+          restore-keys: holdout-data-
+          fail-on-cache-miss: true
+      - env:
+          DATA: /tmp/predictor_data
+          HOLDOUT: "1"
+          ONLY_WINDOWS: ${{ matrix.w }}
+          ONLY_FCST: "1"
+          KPML: ${{ matrix.kpml }}
+          PART_NAME: ${{ matrix.kpml }}_w${{ matrix.w }}
+          OUT: /tmp/part
+          WORKERS: "4"
+        run: mkdir -p /tmp/part && python scripts/predictor_validation.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hold-${{ matrix.kpml }}-w${{ matrix.w }}
+          path: /tmp/part/part_*.parquet
+          retention-days: 14
+
+  merge:
+    needs: window
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hold-*
+          path: /tmp/parts
+      - run: PARTS=/tmp/parts python scripts/holdout_eval.py --merge
+      - name: Commit
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/predictor/holdout_errors.parquet
+          git diff --cached --quiet && exit 0
+          git commit -m "Held-out test: prediction errors"
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

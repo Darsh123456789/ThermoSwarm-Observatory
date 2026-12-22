@@ -37,6 +37,13 @@ TRUTH_SATS = {
     43476: ("GRACE-FO 1", "vires", "GF_OPER_DNS1ACC_2_"),
     39634: ("Sentinel-1A", "cdse", "S1A"),
 }
+# held-out satellites (docs/predictor_holdout_plan.md): never used to tune the predictor
+HOLDOUT_SATS = {
+    42063: ("Sentinel-2B", "extra", "S2B"),
+    60989: ("Sentinel-2C", "extra", "S2C"),
+    41335: ("Sentinel-3A", "extra", "S3A"),
+    43437: ("Sentinel-3B", "extra", "S3B"),
+}
 SENTINEL_1C_INTLDES = "2024-235A"
 
 

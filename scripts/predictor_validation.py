@@ -265,8 +265,8 @@ def main():
     out = Path(os.environ.get("OUT", ROOT / "store" / "predictor"))
     out.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(ROOT / "scripts"))
-    from truth_validation import WINDOWS as W
-    WINDOWS = W
+    from truth_validation import HOLDOUT_WINDOWS, WINDOWS as W
+    WINDOWS = W + HOLDOUT_WINDOWS if os.environ.get("HOLDOUT", "0") == "1" else W
     ml_dir = os.environ.get("ML_MODEL", str(ROOT / "models" / "density"))
     only = os.environ.get("ONLY_WINDOWS")
     jobs = []

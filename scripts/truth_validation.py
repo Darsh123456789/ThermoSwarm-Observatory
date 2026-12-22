@@ -43,6 +43,15 @@ WINDOWS = [  # (label, first element-set epoch, last epoch, kind)
     ("2025-11 G4", "2025-11-09", "2025-11-15", "storm"),
     ("2026-02 quiet", "2026-02-02", "2026-02-09", "quiet"),
 ]
+# periods of the held-out test (docs/predictor_holdout_plan.md), chosen from the observed Kp only
+HOLDOUT_WINDOWS = [
+    ("2026-03 G3", "2026-03-18", "2026-03-24", "storm"),
+    ("2026-07 G3", "2026-07-01", "2026-07-07", "storm"),
+    ("2026-08 G2", "2026-08-05", "2026-08-11", "storm"),
+    ("2026-10 G3", "2026-10-07", "2026-10-13", "storm"),
+    ("2026-06 quiet", "2026-06-17", "2026-06-23", "quiet"),
+    ("2026-09 quiet", "2026-09-16", "2026-09-22", "quiet"),
+]
 LEAD_EDGES = [0, 0.5, 1, 2, 3, 5, 7.01]
 
 
@@ -53,6 +62,12 @@ def log(*a):
 def truth_for(norad, src, prod, start, end, cdse):
     if src == "vires":
         df = T.vires_positions(prod, start, end, os.environ["SWARM_TOKEN"])
+    elif src == "extra":                               # Copernicus precise orbits, retries and overlap handling
+        from observatory import truth_extra as te
+        df = te._load_cdse(f"{prod}_OPER_AUX_POEORB", norad, pd.Timestamp(start), pd.Timestamp(end))
+        if len(df):
+            sec = (df.t - df.t.iloc[0]).dt.total_seconds().round().astype(int)
+            df = df[(sec % 30 == 0) & (df.t >= pd.Timestamp(start)) & (df.t <= pd.Timestamp(end))].reset_index(drop=True)
     else:
         df = T.sentinel1_poeorb(prod, start, end, cdse)
     return df

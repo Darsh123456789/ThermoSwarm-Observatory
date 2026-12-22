@@ -4,6 +4,11 @@ name: predictor-data
 # entry of the Actions cache (never published: the element sets are Space-Track data).
 on:
   workflow_dispatch:
+    inputs:
+      holdout:
+        description: "1 = data of the held-out test (separate cache)"
+        required: false
+        default: "0"
 
 permissions:
   contents: write
@@ -29,9 +34,12 @@ jobs:
           SWARM_TOKEN: ${{ secrets.SWARM_TOKEN }}
           COPERNICUS_USER: ${{ secrets.COPERNICUS_USER }}
           COPERNICUS_PASS: ${{ secrets.COPERNICUS_PASS }}
+          HOLDOUT: ${{ github.event.inputs.holdout }}
+          CDSE_USER: ${{ secrets.COPERNICUS_USER }}
+          CDSE_PASS: ${{ secrets.COPERNICUS_PASS }}
           OUT: /tmp/predictor_data
         run: python scripts/predictor_data.py
       - uses: actions/cache/save@v4
         with:
           path: /tmp/predictor_data
-          key: predictor-data-${{ github.run_id }}
+          key: ${{ github.event.inputs.holdout == '1' && 'holdout-data-' || 'predictor-data-' }}${{ github.run_id }}
