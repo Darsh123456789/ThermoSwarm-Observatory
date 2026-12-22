@@ -70,6 +70,16 @@ def by_lead(X, P, label):
     return out
 
 
+def worse(new, old, tol_mae=0.005, tol_hss=0.01):
+    """True if either model lost accuracy (mean MAE) or storm-warning skill (mean Heidke) over the lead bins."""
+    for k in ("A_test_2022_on", "B_test_2024_on"):
+        mae = [np.mean([r["thermoswarm_on_noaa_rows"]["mae"] for r in e[k]]) for e in (new, old)]
+        hss = [np.mean([r["storm_warning"]["heidke"] or 0 for r in e[k]]) for e in (new, old)]
+        if mae[0] > mae[1] + tol_mae or hss[0] < hss[1] - tol_hss:
+            return True
+    return False
+
+
 def main():
     three, daily, H, D, F, omni_end = load()
     kp = three.kp
@@ -85,7 +95,6 @@ def main():
     teA = X[X.issue >= "2022-03-01"]
     A = kpml.KpForecaster.train(trA.sample(min(len(trA), 1500000), random_state=0), with_noaa=False)
     PA = A.predict(teA)
-    A.save(ROOT / "models" / "kp" / "A_2021")        # never saw 2022 onwards: for honest orbit tests
     res["A_test_2022_on"] = by_lead(teA, PA, "A")
 
     # model B: with NOAA input, rolling origin
@@ -104,11 +113,19 @@ def main():
 
     # operational models on all data
     A_all = kpml.KpForecaster.train(X.sample(min(len(X), 1800000), random_state=2), with_noaa=False)
-    A_all.save(ROOT / "models" / "kp" / "A")
     B_all = kpml.KpForecaster.train(pd.concat([X[X.issue < "2022-01-01"].sample(400000, random_state=3),
                                                X[X.noaa_kp.notna()]]), with_noaa=True)
+    ev = ROOT / "store" / "drivers" / "kp_forecaster_eval.json"
+    old = json.loads(ev.read_text()) if ev.exists() else None
+    ok = old is None or not worse(res, old)
+    log("models accepted" if ok else "models are weaker than the ones in use: kept out of operations")
+    if not ok:
+        ev.with_name("kp_forecaster_eval_rejected.json").write_text(json.dumps(res, indent=1, default=float))
+        return
+    A.save(ROOT / "models" / "kp" / "A_2021")        # never saw 2022 onwards: for honest orbit tests
+    A_all.save(ROOT / "models" / "kp" / "A")
     B_all.save(ROOT / "models" / "kp" / "B")
-    (ROOT / "store" / "drivers" / "kp_forecaster_eval.json").write_text(json.dumps(res, indent=1, default=float))
+    ev.write_text(json.dumps(res, indent=1, default=float))
     log("done")
 
 
