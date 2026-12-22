@@ -1,64 +1,45 @@
 {
  "jsc": {
   "23644": {
-   "fetch_error": "AccessError: /publicfiles/query/class/download: HTTP 400"
+   "bytes": 391955,
+   "parse_error": "FormatError: unrecognised ephemeris format",
+   "layout": {
+    "99Day_SpaceTrack_Public_999999.zip": [
+     "aa\u0003\u0004\u0014\u0000\u0000\u0000\b\u0000\ufffda\ufffd] \ufffda\ufffd\ufffd\ufffd\u0005\u0000\ufffd*\u0000!\u0000\u0000\u0000aaa.999999_999999.aaa_a9a_aaa.aaa\ufffd]a\ufffd",
+     "\u01cd|\u03ef\u0010\ufffd\ufffd\ufffd\ufffd$\ufffd\ufffd\u000e$\u0005:a\ufffd\ufffd\u0000a\ufffd\ufffd\t\u0012\ufffd\b\ufffda\ufffd\u0018\u0017\ufffd\u0007aa\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffda\"+\ufffd\ufffd\ufffd\b\ufffd",
+     "\ufffd\ufffd\ufffd\ufffda\ufffd\ufffd\ufffd\"\ufffd9\u000f\u007f\ufffd\ufffda\ufffda\ufffd\u007fa\ufffd{\ufffd\u0377a\u001f\ufffd\ufffda\ufffd\u07fba\ufffd\ufffda_\u007f\ufffd\ufffd\u03cf\ufffd\ufffd\ufffd\ufffd\ufffda\u07bf\ufffd\ufffd\ufffd\ufffda_\u007f\ufffd\ufffda\ufffd\ufffd<\ufffd\ufffd\ufffd\ufffda\ufffd\u007f\ufffd\ufffd\u0017\u000f\u07fe~\ufffd\ufffd\u0017\ufffd\ufffd\ufffd\ufffd9a\ufffd}\ufffd\ufffd\ufffd\ufffd\ufffda_~\ufffd\ufffd\ufffd\ufffda\ufffd~\u007f\ufffd\ufffd\ufffd\ufffd\u001f\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffda\ufffd\ufffd\ufffd\ufffd~\ufffd",
+     "\ufffd\ufffd\u001aa\ufffd\ufffd\u001f|\ufffd\ufffd\ufffd\u05f8\ufffda\ufffd\ufffd\u0007\ufffda\ufffda\u0004\ufffd9\ufffda<\ufffd\u000f>\ufffda\ufffda\ufffd\u06ff\ufffd\".\"\u001f9\ufffd\ufffd\u007f\u27df\u0383\ufffd~<\u000f?\ufffd\u051e>\u007f\ufffd",
+     "\ufffd\ufffd\ufffd\u0017/_\ufffd\ufffd\u065f\u07fb\ufffd\ufffd\ufffd\u073c\ufffd\ufffd\ufffda\ufffd~\ufffd\ufffd\ufffd",
+     "\ufffd\u01fd\ufffd=\\",
+     "a\ufffd\ufffd\ufffd\ufffd\ufffda\ufffd=a\ufffd\ufffda\u030e\ufffd\ufffd\ufffda\ufffd\ufffda\ufffd\ufffdaa\u0000\ufffda}\ufffda}\ube27\u03ef>\ufffd\ufffda\ufffd\ufffdaa!\ufffd\ufffd\ufffd\ufffd\u035f\ufffd\u007f\ufffd\ufffd\ufffd?a|\ufffd\ufffd\u03df\ufffd\ufffd'\u001f\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\u007f\ufffd\ufffd\ufffda\ufffda\ufffd\ufffd\ufffd\ufffd\ufffd|a\ufffd\ufffdaaa\u001b\u04e4\ufffd\ufffd=a\ufffd\ufffd\u000f\ufffd9\ufffd?:a\ufffd9\ufffd\ufffdaa\ufffd\ufffd\ufffd\ufffd\ufffda",
+     "\ufffd\u0547a\ufffdaa\ufffd.\ufffd=#\ufffd\u10ef>a\ufffd\ufffd>{~\ufffd\ufffd\ufffd\u000f\ufffd\ufffd\u007f\ufffdaa\u450c\ufffda\ufffd\ufffda\ufffda\ufffd\ufffd\ufffd\u007f>\ufffd\u015b\ufffda\ufffd\u02b1\ufffd\ufffd\ufffd9\ufffd\u0017a\ufffd\ufffdaa\ufffd\ufffd\u0018\ufffd:\ufffd_\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd|\ufffda",
+     "a\u0015\u0003\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\u0010|\ufffd\ufffd\u000e\b\ufffd\u000fa\ufffd\ufffd\u0311\ufffd\u007fa\ufffd\ufffd\ufffd\ufffdaa\ufffd\ufffdaa\ufffd\u0002",
+     "\u0198\ufffd9a\ufffd>\ufffd{",
+     "\u0007\ufffd,\ufffd\u0005a\ufffd",
+     "\b#\ufffd\ufffd\ufffd\ufffd\ufffda9\ufffd9\ufffda\ufffd<"
+    ]
+   }
   },
   "23645": {
-   "fetch_error": "AccessError: /publicfiles/query/class/download: HTTP 400"
+   "bytes": 1094252,
+   "parse_error": "FormatError: unrecognised ephemeris format",
+   "layout": {
+    "9Week_SpaceTrack_Public_999999.zip": [
+     "aa\u0003\u0004\u0014\u0000\b\u0000\b\u0000\ta\ufffd]\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u001b\u0000 \u0000aaaa99_aaa_aaaa_aaaaaaa.aaaaa",
+     "\u0000\u0001\u0004\u0000\u0000\u0000\u0000\u0004\u0000\u0000\u0000\u0000aa",
+     "\u0000\u00079\ufffd)a",
+     "\ufffd a\u001b'\u0017a\u0558aa\ufffda\u0010\ufffd\ufffd\ufffd\u0015<\ufffd\u0005a\ufffd\ufffd\u0007aaa =$99-\ufffd\u0013!\u06c4,a\ufffd\u0004aa\ufffd\u007f\u07dd\ufffd%\ufffd\ufffda9]\ufffd%\ufffd\u0546\u001f\ufffd\ufffd/\u07d9\ufffda\ufffd\ufffd\ufffd\ufffda\ufffd/aa\ufffd\ufffda\ufffda\ufffdaa\ufffda\u007f\ufffd\ufffd\ufffda]",
+     "\u0017\ufffd\ufffdaa\ufffda\ufffda\ufffd}\ufffd\ufffd\ufffd\ufffda\ufffd\ufffd/\udb78\udef7\u0736\ufffd",
+     "'\u001f\ufffd\ufffda}\ufffd\ufffd>a`\ufffd\u06d7\ufffd\ufffda\u0015\ufffd\ufffda\ufffd\ufffd\ufffd\ufffd\ufffd9\ufffd\u0003",
+     "\u0635a\ufffda\u05c69\u001f\ufffd]\ufffd\ufffd9\ufffda\ufffd\ufffd\ufffd\ufffd\ufffd\u05c7\ufffd\u00109\\a\ufffd\u0016\ufffd\ufffd\u054f~\ufffd]\ufffd\ufffd\u001aa\ufffdaaa\ufffda\ufffda\ufffd]\ufffda]a]\ufffd\ufffd\ufffd\ufffd\ufffda\ufffd\u0001a\ufffd\u03b2\ufffd\u0696a\ufffd\ufffd\ufffd~a\ufffd\u000f\ufffd-)\ufffd\t&\u030c\ufffd\ufffd\ufffda&a\ufffd\ufffd\ufffda\ufffd\ufffd\ufffd\ufffd\ufffd",
+     "\ufffd\ufffd\ufffda\ufffd\ufffd&\u01c9\ufffd\ufffda\ufffd\ufffda\ufffd\ufffd\u00109\ufffda9\ufffd\ufffd9\ufffda",
+     "\ufffda\ufffda",
+     "~\ufffda\u123f\ufffd\ufffd\u0014&)a",
+     "\ufffd\ufffd\u037b\ufffd",
+     "~aa\ufffd\ufffd;\ufffd.\ufffda\ufffd\ufffd}[\ufffd!\ufffd\ufffdaa\ufffda\ufffd\u007f\u0018\ufffd_\ufffd\ufffd\ufffd\ufffd\u0006-\ufffda\ufffd,\ufffd\ufffd\ufffd\ufffd\uda78\udeac'\ufffd\ufffd\u0017a\u0016\ufffd\ufffd\ufffd\u0001a#\ufffd&aa\ufffda\ufffda=\ufffd"
+    ]
+   }
   }
  },
- "jsc_s": 1.4,
- "tudelft": {
-  "goce": "DownloadError: https://thermosphere.tudelft.nl/data/data/version_02/GOCE_data/GO_DNS_ACC_2010_01_v02c.zip: SSLError: HTTPSConnectionPool(host='thermosphere.tudelft.nl', port=443): Max retries exceeded with url: /data/data/version_02/GOCE_data/GO_DNS_ACC_2010_01_v02c.zip (Caused by SSLError(SSLError(1, '[SSL: RECOR",
-  "stopped": "server unreachable"
- },
- "tudelft_s": 15.4,
- "truth": {
-  "Sentinel-2B": {
-   "n": 8640,
-   "first": "2026-11-15 00:00:02",
-   "last": "2026-11-15 23:59:52",
-   "radius_km": [
-    7158.727571184565,
-    7175.407698623015
-   ]
-  },
-  "Sentinel-2C": {
-   "n": 8640,
-   "first": "2026-11-15 00:00:02",
-   "last": "2026-11-15 23:59:52",
-   "radius_km": [
-    7158.902800328104,
-    7175.2318345745325
-   ]
-  },
-  "Sentinel-3A": {
-   "n": 18001,
-   "first": "2026-11-14 21:59:42",
-   "last": "2026-11-16 23:59:42",
-   "radius_km": [
-    7172.299388447066,
-    7189.144941033851
-   ]
-  },
-  "Sentinel-3B": {
-   "n": 18001,
-   "first": "2026-11-14 21:59:42",
-   "last": "2026-11-16 23:59:42",
-   "radius_km": [
-    7172.632579075028,
-    7188.814545734818
-   ]
-  },
-  "Sentinel-6A Michael Freilich": {
-   "n": 0,
-   "first": "NaT",
-   "last": "NaT",
-   "radius_km": [
-    NaN,
-    NaN
-   ]
-  }
- },
- "truth_s": 48.6
+ "jsc_s": 2.9
 }
