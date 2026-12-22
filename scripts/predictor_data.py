@@ -53,7 +53,7 @@ def main():
         sats[int(s1c[0]["NORAD_CAT_ID"])] = ("Sentinel-1C", "cdse", "S1C")
     except Exception as ex:                                              # noqa: BLE001
         log("Sentinel-1C lookup failed:", ex)
-    everything = dict(sats, **T.HOLDOUT_SATS)
+    everything = {**sats, **T.HOLDOUT_SATS}
     for k, (label, a, b, kind) in enumerate(WINDOWS + HOLDOUT_WINDOWS if HOLDOUT else WINDOWS):
         if HOLDOUT:                                  # unseen satellites everywhere, all satellites in unseen periods
             sats = T.HOLDOUT_SATS if k < len(WINDOWS) else everything
