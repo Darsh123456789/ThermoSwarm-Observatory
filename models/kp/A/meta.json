@@ -40,6 +40,6 @@
  ],
  "rows": 1800000,
  "with_noaa": false,
- "storm_threshold": 0.15000000000000002,
+ "storm_threshold": 0.17500000000000004,
  "storm_kp": 5.0
 }
