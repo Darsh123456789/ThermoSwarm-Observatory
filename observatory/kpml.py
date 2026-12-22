@@ -80,7 +80,7 @@ def noaa_features(issue, valid, F):
     iss_list = np.sort(F.issued.unique())
     pos = np.searchsorted(iss_list, np.asarray(issue, "datetime64[ns]"), side="right") - 1
     used = np.where(pos >= 0, iss_list[np.clip(pos, 0, None)], np.datetime64("NaT"))
-    look = F.set_index(["issued", "valid"]).kp_pred
+    look = F.drop_duplicates(["issued", "valid"], keep="last").set_index(["issued", "valid"]).kp_pred
     key = pd.MultiIndex.from_arrays([pd.DatetimeIndex(used), pd.DatetimeIndex(valid)])
     v = look.reindex(key).to_numpy()
     age = (pd.DatetimeIndex(issue) - pd.DatetimeIndex(used)).total_seconds().to_numpy() / 3600
@@ -138,7 +138,7 @@ class KpForecaster:
         self.meta = meta or {}
 
     @classmethod
-    def train(cls, X, with_noaa, n_estimators=500, **kw):
+    def train(cls, X, with_noaa, n_estimators=500, storm_kp=5.0, **kw):
         import xgboost as xgb
         f = feature_list(X, with_noaa)
         X = X.dropna(subset=["y"])
@@ -149,13 +149,26 @@ class KpForecaster:
                                  tree_method="hist", n_jobs=kw.get("n_jobs", 2))
             m.fit(X[f], X.y)
             ms[q] = m
-        return cls(ms, f, dict(rows=int(len(X)), with_noaa=with_noaa))
+        # storm warning: probability that Kp >= storm_kp, with the threshold that maximises the Heidke
+        # skill on the training data
+        c = xgb.XGBClassifier(n_estimators=n_estimators, max_depth=6, learning_rate=0.05, subsample=0.7,
+                              colsample_bytree=0.8, tree_method="hist", n_jobs=kw.get("n_jobs", 2))
+        yb = (X.y >= storm_kp).astype(int)
+        c.fit(X[f], yb)
+        p = c.predict_proba(X[f])[:, 1]
+        best = max(np.arange(0.05, 0.9, 0.025), key=lambda th: _det(X.y.to_numpy(), np.where(p >= th, 9.0, 0.0), storm_kp)["heidke"] or -1)
+        ms["storm"] = c
+        return cls(ms, f, dict(rows=int(len(X)), with_noaa=with_noaa, storm_threshold=float(best), storm_kp=storm_kp))
 
     def predict(self, X):
         out = pd.DataFrame(index=X.index)
         for q, m in self.models.items():
+            if q == "storm":
+                out["p_storm"] = m.predict_proba(X[self.features])[:, 1]
+                continue
             out[f"q{int(q * 100)}"] = m.predict(X[self.features])
-        out = out.clip(0, 9)
+        out[["q10", "q50", "q90"]] = out[["q10", "q50", "q90"]].clip(0, 9)
+        out["storm_warning"] = out.get("p_storm", pd.Series(0, index=out.index)) >= self.meta.get("storm_threshold", 1.1)
         s = np.sort(out[["q10", "q50", "q90"]].to_numpy(), axis=1)      # no quantile crossing
         out[["q10", "q50", "q90"]] = s
         return out
@@ -164,7 +177,7 @@ class KpForecaster:
         d = Path(d)
         d.mkdir(parents=True, exist_ok=True)
         for q, m in self.models.items():
-            m.save_model(d / f"q{int(q * 100)}.json")
+            m.save_model(d / ("storm.json" if q == "storm" else f"q{int(q * 100)}.json"))
         (d / "meta.json").write_text(json.dumps(dict(features=self.features, **self.meta), indent=1))
 
     @classmethod
@@ -177,6 +190,10 @@ class KpForecaster:
             m = xgb.XGBRegressor()
             m.load_model(d / f"q{int(q * 100)}.json")
             ms[q] = m
+        if (d / "storm.json").exists():
+            c = xgb.XGBClassifier()
+            c.load_model(d / "storm.json")
+            ms["storm"] = c
         return cls(ms, meta.pop("features"), meta)
 
 

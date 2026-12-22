@@ -12,6 +12,7 @@ Writes store/drivers/kp_forecaster_eval.json and the operational models (trained
 models/kp/A and models/kp/B.
 """
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -39,10 +40,13 @@ def load():
     three, daily = parse_gfz(text)
     O = pd.read_parquet(ROOT / "store" / "drivers" / "omni_hourly.parquet").set_index("t")
     H = kpml.omni_features(O)
-    D = pd.read_csv(ROOT / "store" / "drivers" / "donki_enlil.csv")
-    for c in ("completed", "arrival"):
-        D[c] = pd.to_datetime(D[c].str.replace("Z", ""), errors="coerce")
-    D = D.dropna(subset=["completed", "arrival"])
+    D = None
+    df = ROOT / "store" / "drivers" / "donki_enlil.csv"
+    if df.exists():
+        D = pd.read_csv(df)
+        for c in ("completed", "arrival"):
+            D[c] = pd.to_datetime(D[c].astype(str).str.replace("Z", ""), errors="coerce")
+        D = D.dropna(subset=["completed", "arrival"])
     F = pd.read_csv(ROOT / "store" / "drivers" / "swpc_kp_forecasts.csv", parse_dates=["issued", "valid"])
     return three, daily, H, D, F, O.index.max()
 
@@ -54,9 +58,14 @@ def by_lead(X, P, label):
         r = kpml.scores(X.y[m].to_numpy(), P.q50[m].to_numpy(), X.noaa_kp[m].to_numpy())
         r["lead_h"] = f"{lo}-{hi}"
         r["coverage_q10_q90"] = float(((X.y[m] >= P.q10[m]) & (X.y[m] <= P.q90[m])).mean())
+        nm = m & X.noaa_kp.notna()
+        if nm.any():                     # storm warnings (probability model) vs NOAA, same rows
+            r["storm_warning"] = kpml._det(X.y[nm].to_numpy(), np.where(P.storm_warning[nm], 9.0, 0.0), 5.0)
         out.append(r)
     log(label, [(r["lead_h"], round(r["thermoswarm_on_noaa_rows"]["mae"], 3), round(r["noaa"]["mae"], 3),
-                 r["thermoswarm_on_noaa_rows"]["storm_detection"]["heidke"], r["noaa"]["storm_detection"]["heidke"])
+                 "HSS warn", round(r["storm_warning"]["heidke"] or 0, 3), "HSS noaa", round(r["noaa"]["storm_detection"]["heidke"] or 0, 3),
+                 "hit/far", r["storm_warning"]["hit_rate"], r["storm_warning"]["false_alarm_ratio"],
+                 r["noaa"]["storm_detection"]["hit_rate"], r["noaa"]["storm_detection"]["false_alarm_ratio"])
                 for r in out if "noaa" in r])
     return out
 
@@ -64,12 +73,12 @@ def by_lead(X, P, label):
 def main():
     three, daily, H, D, F, omni_end = load()
     kp = three.kp
-    T = kp.index[(kp.index >= "1996-01-01") & (kp.index <= min(omni_end, kp.index.max()) - pd.Timedelta("3D"))]
+    T = kp.index[(kp.index >= os.environ.get("KP_START", "1996-01-01")) & (kp.index <= min(omni_end, kp.index.max()) - pd.Timedelta("3D"))]
     log("building features", len(T), "issue times")
     X = kpml.build(T, kp, daily.f107, H, D, F)
     X = X.dropna(subset=["y", "kp0"])
     log("rows", len(X))
-    res = dict(omni_end=str(omni_end), donki_simulations=int(len(D)), noaa_issues=int(F.issued.nunique()))
+    res = dict(omni_end=str(omni_end), donki_simulations=int(len(D)) if D is not None else 0, noaa_issues=int(F.issued.nunique()))
 
     # model A: no NOAA input, trained on 1996-2021, tested 2022 onwards against NOAA
     trA = X[X.issue < "2022-01-01"]

@@ -11,18 +11,29 @@ import pandas as pd
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
-URL = "https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/WSAEnlilSimulations"
+import os
+
+URLS = ["https://api.nasa.gov/DONKI/WSAEnlilSimulations",                     # needs api_key (DEMO_KEY: 30/h)
+        "https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/WSAEnlilSimulations"]
+KEY = os.environ.get("NASA_API_KEY") or "DEMO_KEY"
 
 
 def fetch_range(a, b):
-    for k in range(3):
-        try:
-            r = requests.get(URL, params=dict(startDate=a, endDate=b), timeout=150)
-            r.raise_for_status()
-            return r.json() if r.text.strip() else []
-        except Exception as ex:                                          # noqa: BLE001
-            print("retry", a, ex, flush=True)
-            time.sleep(15)
+    for url in URLS:
+        params = dict(startDate=a, endDate=b)
+        if "api.nasa.gov" in url:
+            params["api_key"] = KEY
+        for k in range(2):
+            try:
+                r = requests.get(url, params=params, timeout=90)
+                if r.status_code == 429:
+                    print("rate limited", url, flush=True)
+                    break
+                r.raise_for_status()
+                return r.json() if r.text.strip() else []
+            except Exception as ex:                                      # noqa: BLE001
+                print("retry", url, a, str(ex)[:120], flush=True)
+                time.sleep(5)
     return None
 
 
@@ -31,10 +42,12 @@ def main():
     out = ROOT / "store" / "drivers" / "donki_enlil.csv"
     full = len(sys.argv) > 1
     start = pd.Timestamp(f"{sys.argv[1]}-01-01") if full else pd.Timestamp.now().normalize() - pd.Timedelta("60D")
-    months = pd.date_range(start.to_period("M").to_timestamp(), pd.Timestamp.now(), freq="MS")
+    step = os.environ.get("DONKI_STEP", "QS")          # quarterly requests keep within the key's hourly limit
+    months = pd.date_range(start.to_period("Q").to_timestamp(), pd.Timestamp.now(), freq=step)
     rows, failed = [], []
     for m0 in months:
-        a, b = m0.strftime("%Y-%m-%d"), (m0 + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
+        end = m0 + (pd.offsets.QuarterEnd(0) if os.environ.get("DONKI_STEP", "QS") == "QS" else pd.offsets.MonthEnd(0))
+        a, b = m0.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")
         sims = fetch_range(a, b)
         if sims is None:
             failed.append(a)
