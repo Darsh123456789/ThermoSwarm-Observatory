@@ -396,18 +396,26 @@ def rtn(r, v):
 SIG_RTN_KM = np.array([0.11, 0.75, 0.18])     # element-set error near epoch (precise-orbit truth, 1.48 x MAD)
 
 
-def pseudo_obs(tles, jd0, span_days=3.0, per_set=7):
-    """SGP4 positions of each element set around its own epoch (+-half an orbit), restricted to
+def pseudo_obs(tles, jd0, span_days=3.0, per_set=7, back_revs=0.5, fwd_revs=0.5, last_fwd_days=0.0):
+    """back_revs, fwd_revs: arc of each set around its epoch, in orbits (per_set points per orbit);
+    last_fwd_days: the newest set is also used this far AHEAD of jd0 (its own prediction, known at jd0).
+
+    SGP4 positions of each element set around its own epoch (+-half an orbit), restricted to
     [jd0 - span, jd0]. Returns t (s from jd0), r (km), basis (n, 3, 3) RTN of the obs, set index."""
     T, R, BAS, IDX = [], [], [], []
+    newest = max((lambda s: s.jdsatepoch + s.jdsatepochF)(Satrec.twoline2rv(a, b)) for a, b in tles)
     for k, (l1, l2) in enumerate(tles):
         s = Satrec.twoline2rv(l1, l2)
         ep = s.jdsatepoch + s.jdsatepochF
         if ep > jd0 + 1e-9 or ep < jd0 - span_days:
             continue
         P = 2 * np.pi / s.no_kozai / 1440.0           # days
-        jd = ep + np.linspace(-P / 2, P / 2, per_set)
+        n = max(per_set, int(round(per_set * (back_revs + fwd_revs))))
+        jd = ep + np.linspace(-back_revs * P, fwd_revs * P, n)
         jd = jd[(jd <= jd0 + 1e-9) & (jd >= jd0 - span_days)]
+        if last_fwd_days > 0 and abs(ep - newest) < 1e-9:
+            m = int(round(per_set * last_fwd_days / P))
+            jd = np.r_[jd, ep + np.linspace(P / per_set, last_fwd_days, m)]
         if len(jd) == 0:
             continue
         e, r, v = s.sgp4_array(np.floor(jd), jd - np.floor(jd))
@@ -437,7 +445,7 @@ class OrbitFit:
 
 
 def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=None, B_prior_sig=1.0,
-              mult_fit=None, iters=8, h=STEP_S, mult_fn=None):
+              mult_fit=None, iters=8, h=STEP_S, mult_fn=None, obs=None, sigT_per_day=0.0):
     """Fit state and drag coefficient at the epoch of the latest element set to all element sets in
     the previous span_days. tles: list of (line1, line2), any order. The environment covers the fit
     span and the prediction horizon. B_prior (m^2/kg) with log-sigma B_prior_sig regularises B
@@ -452,7 +460,10 @@ def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=
     if mult_fn is not None:                 # density correction computed on this environment's grid
         extra = mult_fn(env)
         mult_fit = np.atleast_2d(extra[0])
-    t_obs, r_obs, bas, idx = pseudo_obs(tles, jd0, span_days)
+    t_obs, r_obs, bas, idx = pseudo_obs(tles, jd0, span_days, **(obs or {}))
+    sig = np.tile(SIG_RTN_KM, (len(t_obs), 1)).astype(float)
+    if sigT_per_day:                       # a set's along-track error grows with the time from its epoch
+        sig[:, 1] = np.hypot(sig[:, 1], sigT_per_day * np.abs(t_obs - (eps[idx] - jd0) * 86400.0) / 86400.0)
     w_set = np.bincount(idx)
     w = 1.0 / np.sqrt(np.maximum(w_set[idx] / 2.0, 1.0))           # correlated points of one set
     e, r0, v0 = ref.sgp4(np.floor(jd0), jd0 - np.floor(jd0))
@@ -462,16 +473,21 @@ def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=
         B_prior_sig = 1.5
     p = np.r_[r0, v0, np.log(max(B_prior, 1e-5))]
     scale = np.r_[np.full(3, 0.1), np.full(3, 1e-4), 0.05]
-    t_min = min(t_obs.min(), -1.0)
+    t_min, t_max = min(t_obs.min(), -1.0), t_obs.max()
+    ahead = t_obs > 0
 
     def model(P):
         """positions at t_obs for each parameter row of P (m, 7)."""
         tt, st = propagate(env, P[:, :6], t_min, np.exp(P[:, 6]), cram, mult_fit, h, 60.0)
-        return hermite(tt, st, t_obs)                     # (n_obs, m, 3)
+        out = hermite(tt, st, np.minimum(t_obs, 0.0))                     # (n_obs, m, 3)
+        if ahead.any():
+            tt, st = propagate(env, P[:, :6], t_max + 120.0, np.exp(P[:, 6]), cram, mult_fit, h, 60.0)
+            out[ahead] = hermite(tt, st, t_obs[ahead])
+        return out
 
     def resid(pos):
         d = pos - r_obs[:, None, :]
-        q = np.einsum("nij,nmj->nmi", bas, d) / SIG_RTN_KM          # (n_obs, m, 3)
+        q = np.einsum("nij,nmj->nmi", bas, d) / sig[:, None, :]          # (n_obs, m, 3)
         return (q * w[:, None, None]).transpose(1, 0, 2).reshape(pos.shape[1], -1)
 
     lam = 1e-3
