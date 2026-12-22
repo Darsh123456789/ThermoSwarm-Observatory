@@ -1,28 +1,28 @@
 {
  "omni_end": "2026-12-31 23:00:00",
- "donki_simulations": 0,
+ "donki_simulations": 1395,
  "noaa_issues": 2722,
  "A_test_2022_on": [
   {
    "all": {
     "n": 28064,
-    "mae": 0.6553771320551782,
-    "mae_storm": 1.5367668291249175,
+    "mae": 0.6552360163014811,
+    "mae_storm": 1.549308195971428,
     "storm_detection": {
-     "hit_rate": 0.2957446808510638,
-     "false_alarm_ratio": 0.24864864864864866,
-     "heidke": 0.4133271820305062,
+     "hit_rate": 0.2734042553191489,
+     "false_alarm_ratio": 0.24411764705882352,
+     "heidke": 0.3907208968016068,
      "storms": 940
     }
    },
    "thermoswarm_on_noaa_rows": {
     "n": 21929,
-    "mae": 0.6549219870336733,
-    "mae_storm": 1.535247653688703,
+    "mae": 0.6552360733914195,
+    "mae_storm": 1.5511622301386547,
     "storm_detection": {
-     "hit_rate": 0.3038961038961039,
-     "false_alarm_ratio": 0.23778501628664495,
-     "heidke": 0.42298969446768325,
+     "hit_rate": 0.2766233766233766,
+     "false_alarm_ratio": 0.23104693140794225,
+     "heidke": 0.3956482120089817,
      "storms": 770
     }
    },
@@ -38,34 +38,34 @@
     }
    },
    "lead_h": "0-6",
-   "coverage_q10_q90": 0.7997790763968073,
+   "coverage_q10_q90": 0.798745724059293,
    "storm_warning": {
-    "hit_rate": 0.6675324675324675,
-    "false_alarm_ratio": 0.62509117432531,
-    "heidke": 0.4556709993648557,
+    "hit_rate": 0.6415584415584416,
+    "false_alarm_ratio": 0.6060606060606061,
+    "heidke": 0.46485828514529487,
     "storms": 770
    }
   },
   {
    "all": {
     "n": 84192,
-    "mae": 0.8810450664058423,
-    "mae_storm": 3.0221752699438564,
+    "mae": 0.8811222440394535,
+    "mae_storm": 3.024567254114912,
     "storm_detection": {
-     "hit_rate": 0.009219858156028368,
-     "false_alarm_ratio": 0.23529411764705882,
-     "heidke": 0.017435901126788694,
+     "hit_rate": 0.0070921985815602835,
+     "false_alarm_ratio": 0.25925925925925924,
+     "heidke": 0.013423096502720987,
      "storms": 2820
     }
    },
    "thermoswarm_on_noaa_rows": {
     "n": 65694,
-    "mae": 0.8819312846762614,
-    "mae_storm": 3.0094912954119755,
+    "mae": 0.8822935959057826,
+    "mae_storm": 3.0121421311185177,
     "storm_detection": {
-     "hit_rate": 0.011284722222222222,
-     "false_alarm_ratio": 0.21212121212121213,
-     "heidke": 0.021281355881546435,
+     "hit_rate": 0.008680555555555556,
+     "false_alarm_ratio": 0.25925925925925924,
+     "heidke": 0.016360838155325266,
      "storms": 2304
     }
    },
@@ -81,19 +81,19 @@
     }
    },
    "lead_h": "6-24",
-   "coverage_q10_q90": 0.7870700304066894,
+   "coverage_q10_q90": 0.7884478335233751,
    "storm_warning": {
-    "hit_rate": 0.2821180555555556,
-    "false_alarm_ratio": 0.7815126050420168,
-    "heidke": 0.215237435681989,
+    "hit_rate": 0.3172743055555556,
+    "false_alarm_ratio": 0.805894848645778,
+    "heidke": 0.2063163966629703,
     "storms": 2304
    }
   },
   {
    "all": {
     "n": 112256,
-    "mae": 0.986081027855776,
-    "mae_storm": 3.6546485861905076,
+    "mae": 0.9856644983162366,
+    "mae_storm": 3.654331024944528,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -103,8 +103,8 @@
    },
    "thermoswarm_on_noaa_rows": {
     "n": 87256,
-    "mae": 0.9843539519178297,
-    "mae_storm": 3.633253985621626,
+    "mae": 0.9839774265429124,
+    "mae_storm": 3.6314780362363526,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -124,19 +124,19 @@
     }
    },
    "lead_h": "24-48",
-   "coverage_q10_q90": 0.7900869441277081,
+   "coverage_q10_q90": 0.7905145381984037,
    "storm_warning": {
-    "hit_rate": 0.06316137566137567,
-    "false_alarm_ratio": 0.8614938361131255,
-    "heidke": 0.06649390603609384,
+    "hit_rate": 0.22420634920634921,
+    "false_alarm_ratio": 0.8855889301383733,
+    "heidke": 0.11069467824131181,
     "storms": 3024
    }
   },
   {
    "all": {
     "n": 112256,
-    "mae": 1.0156599695731927,
-    "mae_storm": 3.7644854051816967,
+    "mae": 1.0151764538691443,
+    "mae_storm": 3.7733503480405246,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -146,8 +146,8 @@
    },
    "thermoswarm_on_noaa_rows": {
     "n": 38041,
-    "mae": 1.0030593631197666,
-    "mae_storm": 3.789961869843873,
+    "mae": 1.0041308646630653,
+    "mae_storm": 3.796218920366023,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -167,11 +167,11 @@
     }
    },
    "lead_h": "48-72",
-   "coverage_q10_q90": 0.7937482183580388,
+   "coverage_q10_q90": 0.7947281214367161,
    "storm_warning": {
-    "hit_rate": 0.045351473922902494,
-    "false_alarm_ratio": 0.8790322580645161,
-    "heidke": 0.04791255951700991,
+    "hit_rate": 0.23582766439909297,
+    "false_alarm_ratio": 0.913477537437604,
+    "heidke": 0.07977017060319246,
     "storms": 1323
    }
   }
@@ -180,23 +180,23 @@
   {
    "all": {
     "n": 15263,
-    "mae": 0.6741340012893813,
-    "mae_storm": 1.6049836176313463,
+    "mae": 0.6771990090367063,
+    "mae_storm": 1.5949745323769746,
     "storm_detection": {
-     "hit_rate": 0.2640625,
-     "false_alarm_ratio": 0.19138755980861244,
-     "heidke": 0.38542776807737433,
+     "hit_rate": 0.2609375,
+     "false_alarm_ratio": 0.22325581395348837,
+     "heidke": 0.37751612273198504,
      "storms": 640
     }
    },
    "thermoswarm_on_noaa_rows": {
     "n": 15263,
-    "mae": 0.6741340012893813,
-    "mae_storm": 1.6049836176313463,
+    "mae": 0.6771990090367063,
+    "mae_storm": 1.5949745323769746,
     "storm_detection": {
-     "hit_rate": 0.2640625,
-     "false_alarm_ratio": 0.19138755980861244,
-     "heidke": 0.38542776807737433,
+     "hit_rate": 0.2609375,
+     "false_alarm_ratio": 0.22325581395348837,
+     "heidke": 0.37751612273198504,
      "storms": 640
     }
    },
@@ -212,34 +212,34 @@
     }
    },
    "lead_h": "0-6",
-   "coverage_q10_q90": 0.7397628251326738,
+   "coverage_q10_q90": 0.7395662713752211,
    "storm_warning": {
-    "hit_rate": 0.4921875,
-    "false_alarm_ratio": 0.4911147011308562,
-    "heidke": 0.47891159460777794,
+    "hit_rate": 0.465625,
+    "false_alarm_ratio": 0.4398496240601504,
+    "heidke": 0.4890831064719363,
     "storms": 640
    }
   },
   {
    "all": {
     "n": 45744,
-    "mae": 0.8935561882619852,
-    "mae_storm": 2.946531214429044,
+    "mae": 0.8958391787150276,
+    "mae_storm": 2.927351076208312,
     "storm_detection": {
-     "hit_rate": 0.032915360501567396,
-     "false_alarm_ratio": 0.26744186046511625,
-     "heidke": 0.05961614761196192,
+     "hit_rate": 0.03657262277951933,
+     "false_alarm_ratio": 0.33962264150943394,
+     "heidke": 0.06520195981804311,
      "storms": 1914
     }
    },
    "thermoswarm_on_noaa_rows": {
     "n": 45744,
-    "mae": 0.8935561882619852,
-    "mae_storm": 2.946531214429044,
+    "mae": 0.8958391787150276,
+    "mae_storm": 2.927351076208312,
     "storm_detection": {
-     "hit_rate": 0.032915360501567396,
-     "false_alarm_ratio": 0.26744186046511625,
-     "heidke": 0.05961614761196192,
+     "hit_rate": 0.03657262277951933,
+     "false_alarm_ratio": 0.33962264150943394,
+     "heidke": 0.06520195981804311,
      "storms": 1914
     }
    },
@@ -255,34 +255,34 @@
     }
    },
    "lead_h": "6-24",
-   "coverage_q10_q90": 0.7305876180482687,
+   "coverage_q10_q90": 0.7279206016089542,
    "storm_warning": {
-    "hit_rate": 0.17189132706374086,
-    "false_alarm_ratio": 0.6388583973655324,
-    "heidke": 0.21164586858677648,
+    "hit_rate": 0.27377220480668757,
+    "false_alarm_ratio": 0.6675126903553299,
+    "heidke": 0.2728064134308079,
     "storms": 1914
    }
   },
   {
    "all": {
     "n": 60840,
-    "mae": 1.0010315658155395,
-    "mae_storm": 3.528708492344941,
+    "mae": 1.004166441470271,
+    "mae_storm": 3.5109006957474604,
     "storm_detection": {
-     "hit_rate": 0.0,
-     "false_alarm_ratio": null,
-     "heidke": 0.0,
+     "hit_rate": 0.00039936102236421724,
+     "false_alarm_ratio": 0.5,
+     "heidke": 0.0007324389650820009,
      "storms": 2504
     }
    },
    "thermoswarm_on_noaa_rows": {
     "n": 60840,
-    "mae": 1.0010315658155395,
-    "mae_storm": 3.528708492344941,
+    "mae": 1.004166441470271,
+    "mae_storm": 3.5109006957474604,
     "storm_detection": {
-     "hit_rate": 0.0,
-     "false_alarm_ratio": null,
-     "heidke": 0.0,
+     "hit_rate": 0.00039936102236421724,
+     "false_alarm_ratio": 0.5,
+     "heidke": 0.0007324389650820009,
      "storms": 2504
     }
    },
@@ -298,19 +298,19 @@
     }
    },
    "lead_h": "24-48",
-   "coverage_q10_q90": 0.7209072978303748,
+   "coverage_q10_q90": 0.7178994082840237,
    "storm_warning": {
-    "hit_rate": 0.04752396166134185,
-    "false_alarm_ratio": 0.7605633802816901,
-    "heidke": 0.06658237487063871,
+    "hit_rate": 0.23202875399361023,
+    "false_alarm_ratio": 0.8216697360343769,
+    "heidke": 0.16269555593180768,
     "storms": 2504
    }
   },
   {
    "all": {
     "n": 26533,
-    "mae": 1.0358745305324946,
-    "mae_storm": 3.7242223588483445,
+    "mae": 1.0365567860973006,
+    "mae_storm": 3.702450955123867,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -320,8 +320,8 @@
    },
    "thermoswarm_on_noaa_rows": {
     "n": 26533,
-    "mae": 1.0358745305324946,
-    "mae_storm": 3.7242223588483445,
+    "mae": 1.0365567860973006,
+    "mae_storm": 3.702450955123867,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -341,11 +341,11 @@
     }
    },
    "lead_h": "48-72",
-   "coverage_q10_q90": 0.7196698450985565,
+   "coverage_q10_q90": 0.7171446877473335,
    "storm_warning": {
-    "hit_rate": 0.02077687443541102,
-    "false_alarm_ratio": 0.823076923076923,
-    "heidke": 0.028668848151324224,
+    "hit_rate": 0.18699186991869918,
+    "false_alarm_ratio": 0.8646173969914978,
+    "heidke": 0.11418175508778515,
     "storms": 1107
    }
   }
@@ -354,23 +354,23 @@
   {
    "all": {
     "n": 15263,
-    "mae": 0.652843841460258,
-    "mae_storm": 1.4993697827272117,
+    "mae": 0.6532238633815753,
+    "mae_storm": 1.5180391639865936,
     "storm_detection": {
-     "hit_rate": 0.30625,
-     "false_alarm_ratio": 0.24324324324324326,
-     "heidke": 0.4220770001785667,
+     "hit_rate": 0.278125,
+     "false_alarm_ratio": 0.23931623931623933,
+     "heidke": 0.39370961283070666,
      "storms": 640
     }
    },
    "thermoswarm_on_noaa_rows": {
     "n": 15263,
-    "mae": 0.652843841460258,
-    "mae_storm": 1.4993697827272117,
+    "mae": 0.6532238633815753,
+    "mae_storm": 1.5180391639865936,
     "storm_detection": {
-     "hit_rate": 0.30625,
-     "false_alarm_ratio": 0.24324324324324326,
-     "heidke": 0.4220770001785667,
+     "hit_rate": 0.278125,
+     "false_alarm_ratio": 0.23931623931623933,
+     "heidke": 0.39370961283070666,
      "storms": 640
     }
    },
@@ -386,34 +386,34 @@
     }
    },
    "lead_h": "0-6",
-   "coverage_q10_q90": 0.8048221188495054,
+   "coverage_q10_q90": 0.8034462425473367,
    "storm_warning": {
-    "hit_rate": 0.6875,
-    "false_alarm_ratio": 0.6167247386759582,
-    "heidke": 0.46326985015648614,
+    "hit_rate": 0.6578125,
+    "false_alarm_ratio": 0.5920542635658915,
+    "heidke": 0.47649046381519466,
     "storms": 640
    }
   },
   {
    "all": {
     "n": 45744,
-    "mae": 0.8830917148593346,
-    "mae_storm": 2.9308493967574467,
+    "mae": 0.8839345319248312,
+    "mae_storm": 2.936218396497246,
     "storm_detection": {
-     "hit_rate": 0.012539184952978056,
-     "false_alarm_ratio": 0.22580645161290322,
-     "heidke": 0.023376074742071585,
+     "hit_rate": 0.009926854754440962,
+     "false_alarm_ratio": 0.2692307692307692,
+     "heidke": 0.018486836173777634,
      "storms": 1914
     }
    },
    "thermoswarm_on_noaa_rows": {
     "n": 45744,
-    "mae": 0.8830917148593346,
-    "mae_storm": 2.9308493967574467,
+    "mae": 0.8839345319248312,
+    "mae_storm": 2.936218396497246,
     "storm_detection": {
-     "hit_rate": 0.012539184952978056,
-     "false_alarm_ratio": 0.22580645161290322,
-     "heidke": 0.023376074742071585,
+     "hit_rate": 0.009926854754440962,
+     "false_alarm_ratio": 0.2692307692307692,
+     "heidke": 0.018486836173777634,
      "storms": 1914
     }
    },
@@ -429,19 +429,19 @@
     }
    },
    "lead_h": "6-24",
-   "coverage_q10_q90": 0.788606155998601,
+   "coverage_q10_q90": 0.7909671213711088,
    "storm_warning": {
-    "hit_rate": 0.30094043887147337,
-    "false_alarm_ratio": 0.7766576192322606,
-    "heidke": 0.2188780906510218,
+    "hit_rate": 0.32549634273772204,
+    "false_alarm_ratio": 0.8008312020460358,
+    "heidke": 0.20589748632881774,
     "storms": 1914
    }
   },
   {
    "all": {
     "n": 60840,
-    "mae": 0.9985943588523234,
-    "mae_storm": 3.5640321392285554,
+    "mae": 0.9981693204026447,
+    "mae_storm": 3.564044634090254,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -451,8 +451,8 @@
    },
    "thermoswarm_on_noaa_rows": {
     "n": 60840,
-    "mae": 0.9985943588523234,
-    "mae_storm": 3.5640321392285554,
+    "mae": 0.9981693204026447,
+    "mae_storm": 3.564044634090254,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -472,19 +472,19 @@
     }
    },
    "lead_h": "24-48",
-   "coverage_q10_q90": 0.7878205128205128,
+   "coverage_q10_q90": 0.7879191321499014,
    "storm_warning": {
-    "hit_rate": 0.06829073482428115,
-    "false_alarm_ratio": 0.8634185303514377,
-    "heidke": 0.06541097631054266,
+    "hit_rate": 0.22803514376996806,
+    "false_alarm_ratio": 0.8762998266897747,
+    "heidke": 0.11306129402202043,
     "storms": 2504
    }
   },
   {
    "all": {
     "n": 26533,
-    "mae": 1.0308252819211916,
-    "mae_storm": 3.7333559946690795,
+    "mae": 1.0317182644458855,
+    "mae_storm": 3.7410650459890875,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -494,8 +494,8 @@
    },
    "thermoswarm_on_noaa_rows": {
     "n": 26533,
-    "mae": 1.0308252819211916,
-    "mae_storm": 3.7333559946690795,
+    "mae": 1.0317182644458855,
+    "mae_storm": 3.7410650459890875,
     "storm_detection": {
      "hit_rate": 0.0,
      "false_alarm_ratio": null,
@@ -515,11 +515,11 @@
     }
    },
    "lead_h": "48-72",
-   "coverage_q10_q90": 0.7923717634643651,
+   "coverage_q10_q90": 0.793841631176271,
    "storm_warning": {
-    "hit_rate": 0.05420054200542006,
-    "false_alarm_ratio": 0.8627002288329519,
-    "heidke": 0.05541183407745145,
+    "hit_rate": 0.2601626016260163,
+    "false_alarm_ratio": 0.8969957081545065,
+    "heidke": 0.09338456374070905,
     "storms": 1107
    }
   }
