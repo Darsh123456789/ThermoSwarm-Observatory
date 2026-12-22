@@ -18,7 +18,7 @@ from observatory.spacetrack import SpaceTrack                            # noqa:
 sys.path.insert(0, str(ROOT / "scripts"))
 from truth_validation import GFZ_ALL, HOLDOUT_WINDOWS, WINDOWS, truth_for  # noqa: E402
 
-HOLDOUT = os.environ.get("HOLDOUT", "0") == "1"      # docs/predictor_holdout_plan.md
+HOLDOUT = os.environ.get("HOLDOUT", "0") in ("1", "2")      # docs/predictor_holdout_plan.md
 
 LEAD_IN = pd.Timedelta("5D")
 
@@ -57,6 +57,8 @@ def main():
     for k, (label, a, b, kind) in enumerate(WINDOWS + HOLDOUT_WINDOWS if HOLDOUT else WINDOWS):
         if HOLDOUT:                                  # unseen satellites everywhere, all satellites in unseen periods
             sats = T.HOLDOUT_SATS if k < len(WINDOWS) else everything
+            if os.environ["HOLDOUT"] == "2":
+                sats = T.HOLDOUT2_SATS
         t0, t1 = pd.Timestamp(a) - LEAD_IN, pd.Timestamp(b) + pd.Timedelta("1D")
         tles = st.gp_history(sorted(sats), f"{t0:%Y-%m-%d}", f"{t1:%Y-%m-%d}",
                              predicates="NORAD_CAT_ID,EPOCH,TLE_LINE1,TLE_LINE2")

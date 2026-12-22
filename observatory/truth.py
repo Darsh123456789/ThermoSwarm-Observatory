@@ -44,6 +44,16 @@ HOLDOUT_SATS = {
     41335: ("Sentinel-3A", "extra", "S3A"),
     43437: ("Sentinel-3B", "extra", "S3B"),
 }
+# second held-out set (docs/predictor_holdout_plan_2.md), NASA CDDIS
+HOLDOUT2_SATS = {
+    41240: ("Jason-3", "cddis", "ja3"),
+    46984: ("Sentinel-6A", "cddis", "s6a"),
+    54754: ("SWOT", "cddis", "swo"),
+    36508: ("CryoSat-2", "cddis", "cs2"),
+    39086: ("SARAL", "cddis", "srl"),
+    46469: ("HY-2C", "cddis", "h2c"),
+    48621: ("HY-2D", "cddis", "h2d"),
+}
 SENTINEL_1C_INTLDES = "2024-235A"
 
 

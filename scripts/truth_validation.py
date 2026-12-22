@@ -62,6 +62,9 @@ def log(*a):
 def truth_for(norad, src, prod, start, end, cdse):
     if src == "vires":
         df = T.vires_positions(prod, start, end, os.environ["SWARM_TOKEN"])
+    elif src == "cddis":
+        from observatory import truth_extra as te
+        df = te.get_truth(norad, pd.Timestamp(start), pd.Timestamp(end))
     elif src == "extra":                               # Copernicus precise orbits, retries and overlap handling
         from observatory import truth_extra as te
         df = te._load_cdse(f"{prod}_OPER_AUX_POEORB", norad, pd.Timestamp(start), pd.Timestamp(end))
