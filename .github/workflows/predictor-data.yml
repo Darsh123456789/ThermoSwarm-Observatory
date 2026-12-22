@@ -38,7 +38,9 @@ jobs:
           CDSE_USER: ${{ secrets.COPERNICUS_USER }}
           CDSE_PASS: ${{ secrets.COPERNICUS_PASS }}
           OUT: /tmp/predictor_data
-        run: python scripts/predictor_data.py
+        run: |
+          set -o pipefail
+          python scripts/predictor_data.py 2>&1 | tee /tmp/run.log || { echo "::error::$(tail -c 700 /tmp/run.log | tr '\n' ' ')"; exit 1; }
       - uses: actions/cache/save@v4
         with:
           path: /tmp/predictor_data
