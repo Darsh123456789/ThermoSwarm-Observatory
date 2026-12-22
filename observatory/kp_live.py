@@ -13,34 +13,54 @@ import requests
 from . import config as C
 from . import kpml
 
-PLASMA = "https://services.swpc.noaa.gov/products/solar-wind/plasma-7-day.json"
-MAG = "https://services.swpc.noaa.gov/products/solar-wind/mag-7-day.json"
+# NOAA SWPC real-time solar wind (replacement products since April 2026, SCN 26-21): 1-minute data
+# for the last day, one row per spacecraft source with an "active" flag
+WIND = "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json"
+MAG = "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json"
 DST = "https://services.swpc.noaa.gov/products/kyoto-dst.json"
 UA = {"User-Agent": "ThermoSwarm-Observatory (research)"}
 LOG = C.STORE / "drivers" / "kp_forecast_log.csv"
 
 
-def _table(url):
+def _records(url):
     r = requests.get(url, headers=UA, timeout=120)
     r.raise_for_status()
-    rows = r.json()
-    d = pd.DataFrame(rows[1:], columns=rows[0])
-    d["t"] = pd.to_datetime(d.pop(d.columns[0]))
-    return d.set_index("t").apply(pd.to_numeric, errors="coerce")
+    d = pd.DataFrame(r.json())
+    if "active" in d:
+        d = d[d.active.astype(bool)]
+    d["t"] = pd.to_datetime(d.time_tag)
+    return d.set_index("t").sort_index()
+
+
+def _dst(url):
+    r = requests.get(url, headers=UA, timeout=120)
+    r.raise_for_status()
+    j = r.json()
+    d = pd.DataFrame(j[1:], columns=j[0]) if isinstance(j, list) and j and isinstance(j[0], list) else pd.DataFrame(j)
+    d["t"] = pd.to_datetime(d.time_tag)
+    return pd.to_numeric(d.set_index("t").dst, errors="coerce")
 
 
 def realtime_hourly():
-    """Hourly solar wind in the OMNI layout (B, By_gsm, Bz_gsm, V, N, T, Pdyn, Dst)."""
-    p = _table(PLASMA).rename(columns={"density": "N", "speed": "V", "temperature": "T"})
-    m = _table(MAG).rename(columns={"bt": "B", "by_gsm": "By_gsm", "bz_gsm": "Bz_gsm"})
-    h = pd.concat([p[["N", "V", "T"]].resample("1h").mean(), m[["B", "By_gsm", "Bz_gsm"]].resample("1h").mean()], axis=1)
+    """Hourly solar wind in the OMNI layout (B, By_gsm, Bz_gsm, V, N, T, Pdyn, Dst) from the last
+    day of real-time 1-minute data, appended to a rolling local store so that a full day is kept."""
+    w = _records(WIND).rename(columns={"proton_density": "N", "proton_speed": "V", "proton_temperature": "T"})
+    m = _records(MAG).rename(columns={"bt": "B", "by_gsm": "By_gsm", "bz_gsm": "Bz_gsm"})
+    num = lambda d, cols: d[cols].apply(pd.to_numeric, errors="coerce")
+    h = pd.concat([num(w, ["N", "V", "T"]).resample("1h").mean(), num(m, ["B", "By_gsm", "Bz_gsm"]).resample("1h").mean()], axis=1)
     h["Pdyn"] = 1.6726e-6 * h.N * h.V ** 2
     try:
-        dst = _table(DST)
-        h["Dst"] = dst.iloc[:, 0].resample("1h").mean().reindex(h.index).ffill()
+        h["Dst"] = _dst(DST).resample("1h").mean().reindex(h.index).ffill()
     except Exception:                                                    # noqa: BLE001
         h["Dst"] = np.nan
-    h.index = h.index + pd.Timedelta("30min")                           # hour-average stamped at its end, like OMNI's use
+    h.index = h.index + pd.Timedelta("1h")              # hour average known at the end of the hour
+    store = C.STORE / "drivers" / "rtsw_hourly.csv"
+    if store.exists():
+        old = pd.read_csv(store, index_col=0, parse_dates=True)
+        h = pd.concat([old[~old.index.isin(h.index)], h]).sort_index()
+    h = h[h.index > h.index.max() - pd.Timedelta("30D")]
+    store.parent.mkdir(parents=True, exist_ok=True)
+    h.to_csv(store)
     return h.dropna(how="all")
 
 
