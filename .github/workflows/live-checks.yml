@@ -28,6 +28,8 @@ jobs:
       - env:
           SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
           SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+          EARTHDATA_USER: ${{ secrets.EARTHDATA_USER }}
+          EARTHDATA_PASS: ${{ secrets.EARTHDATA_PASS }}
           CDSE_USER: ${{ secrets.COPERNICUS_USER }}
           CDSE_PASS: ${{ secrets.COPERNICUS_PASS }}
         run: python scripts/live_checks.py ${{ github.event.inputs.only }}

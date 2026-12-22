@@ -83,9 +83,31 @@ def truth():
     return out
 
 
+def cddis():
+    """One recent and one 2024 day of every truth_extra satellite not yet confirmed."""
+    from observatory import truth_extra as te
+    out = {}
+    for norad, spec in te.EXTRA_TRUTH_SATS.items():
+        if norad in (42063, 60989):
+            continue
+        rec = {}
+        for day in ("2026-08-08", "2024-05-11"):
+            a = pd.Timestamp(day)
+            try:
+                d = te.get_truth(norad, a, a + pd.Timedelta("1D"))
+                r = np.linalg.norm(d[["x", "y", "z"]].to_numpy(float), axis=1) / 1e3 if len(d) else np.array([np.nan])
+                rec[day] = dict(n=len(d), alt_km=[round(float(r.min()) - 6371), round(float(r.max()) - 6371)],
+                                step_s=float(pd.Series(d.t).diff().dt.total_seconds().median()) if len(d) > 1 else None)
+            except Exception as ex:                                      # noqa: BLE001
+                rec[day] = f"{type(ex).__name__}: {str(ex)[:220]}"
+        out[f"{spec[0]} ({norad})"] = rec
+        print(spec[0], rec, flush=True)
+    return out
+
+
 def main():
     res = json.loads(OUT.read_text()) if OUT.exists() else {}
-    for f in [g for g in (jsc, tudelft, truth) if len(sys.argv) < 2 or g.__name__ in sys.argv[1:]]:
+    for f in [g for g in (jsc, tudelft, truth, cddis) if len(sys.argv) < 2 or g.__name__ in sys.argv[1:]]:
         t = time.time()
         try:
             res[f.__name__] = f()
