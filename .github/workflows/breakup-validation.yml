@@ -29,6 +29,11 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt pypdf
+      - uses: actions/cache/restore@v4
+        with:
+          path: store/breakup/cache
+          key: breakup-cache-
+          restore-keys: breakup-cache-
       - name: Run
         env:
           SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
@@ -37,21 +42,40 @@ jobs:
           ARGS: ${{ github.event.inputs.args }}
         run: |
           [[ "$SCRIPT" =~ ^scripts/breakup_[a-z0-9_]+\.py$ ]] || { echo "::error::script not allowed"; exit 1; }
-          mkdir -p store/breakup && rm -f store/breakup/error.txt
-          set -o pipefail
-          python "$SCRIPT" $ARGS > /tmp/run.log 2>&1 && ok=1 || ok=0
-          # the log never carries element-set lines
-          grep -vE '^[12] [0-9A-Z ]{5}' /tmp/run.log | tail -c 20000 > store/breakup/last_run.log || true
-          if [ "$ok" = 0 ]; then
-            echo "::error::$(tail -c 700 store/breakup/last_run.log | tr '\n' ' ')"
-            cp store/breakup/last_run.log store/breakup/error.txt
-          fi
-      - name: Commit
-        if: always()
-        run: |
           git config user.name  "observatory-bot"
           git config user.email "observatory-bot@users.noreply.github.com"
-          git add store/breakup
-          git diff --cached --quiet && exit 0
-          git commit -m "Break-up study on catalogued fragments"
-          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done
+          mkdir -p store/breakup && rm -f store/breakup/error*.txt
+          save() {                                      # results so far, never the cache (.gitignore)
+            git add store/breakup
+            git diff --cached --quiet && return 0
+            git commit -q -m "Break-up study: $1"
+            for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && return 0; sleep 10; done
+          }
+          one() {                                       # name, arguments...
+            tag="$1"; shift; t0=$SECONDS; ok=1
+            timeout 14400 python "$SCRIPT" "$@" > /tmp/run.log 2>&1 || ok=0
+            { grep -vE '^[12] [0-9A-Z ]{5}' /tmp/run.log | tail -c 15000; echo "seconds: $((SECONDS - t0)) ok: $ok"; } > "store/breakup/log_$tag.txt"
+            if [ "$ok" = 0 ]; then echo "::error::$tag: $(tail -c 500 /tmp/run.log | tr '\n' ' ')"; fi
+            for f in breakup_validation.json fragments_scored.parquet; do
+              if [ -f "store/breakup/$f" ] && [ "$SCRIPT" = scripts/breakup_validation.py ]; then mv "store/breakup/$f" "store/breakup/${tag}_$f"; fi
+            done
+            save "$tag"
+          }
+          if [ "$SCRIPT" = scripts/breakup_validation.py ] && [ -z "$ARGS" ]; then
+            python - <<'PY' > /tmp/names
+          import csv, re
+          for r in csv.DictReader(open("data/breakup_events.csv")):
+              print(re.sub(r"[^a-z0-9]+", "_", r["name"].lower()).strip("_") + "\t" + r["name"])
+          PY
+            # the smallest clouds first, the largest last
+            for w in NOAA-17 Resurs 2499 NOAA-16 6A Iridium Kosmos; do grep -i "$w" /tmp/names || true; done | awk '!x[$0]++' > /tmp/order
+            grep -vxFf /tmp/order /tmp/names >> /tmp/order || true
+            while IFS=$'\t' read -r tag name <&3; do one "$tag" --events "$name"; done 3< /tmp/order
+          else
+            one "$(basename "$SCRIPT" .py)" $ARGS
+          fi
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: store/breakup/cache
+          key: breakup-cache-${{ github.run_id }}
