@@ -34,4 +34,4 @@ jobs:
           git add store/drivers/donki_enlil.csv
           git diff --cached --quiet && exit 0
           git commit -m "DONKI WSA-Enlil simulations"
-          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

@@ -66,4 +66,4 @@ jobs:
           git add store/ivv/ephem_*
           git diff --cached --quiet && exit 0
           git commit -m "IV&V ephemeris screening verification (Phase D)"
-          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

@@ -57,4 +57,4 @@ jobs:
           git add store/storm
           git diff --cached --quiet && exit 0
           git commit -m "Storm study ${{ github.event.inputs.start }} to ${{ github.event.inputs.end }}"
-          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

@@ -42,4 +42,4 @@ jobs:
           git add store/truth || true
           git diff --cached --quiet && exit 0
           git commit -m "Truth-orbit validation of the error model"
-          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

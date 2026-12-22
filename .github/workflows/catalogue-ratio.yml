@@ -37,4 +37,4 @@ jobs:
           git add store/density/catalogue_ratio_bands.parquet
           git diff --cached --quiet && exit 0
           git commit -m "Catalogue density-ratio history 2022-2025"
-          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

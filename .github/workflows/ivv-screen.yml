@@ -62,4 +62,4 @@ jobs:
           git add store/ivv
           git diff --cached --quiet && exit 0
           git commit -m "IV&V screening verification ${{ github.event.inputs.hours && format('({0} h trial)', github.event.inputs.hours) || '(full week)' }}"
-          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

@@ -29,4 +29,4 @@ jobs:
           git add store/drivers/kp_forecaster_eval.json models/kp
           git diff --cached --quiet && exit 0
           git commit -m "Kp forecaster trained and scored"
-          for k in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done
