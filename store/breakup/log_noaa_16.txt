@@ -1,0 +1,33 @@
+00:40:37 event NOAA-16
+00:40:38 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256682'}]
+00:42:38 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256682'}]
+00:46:39 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256682'}]
+01:02:39 network error HTTPSConnectionPool(host='www.space-track.org', port=443): Read timed out. (read timeout=600)
+01:04:39 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256682'}]
+01:24:39 network error HTTPSConnectionPool(host='www.space-track.org', port=443): Read timed out. (read timeout=600)
+01:27:39 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256683'}]
+01:51:40 network error HTTPSConnectionPool(host='www.space-track.org', port=443): Read timed out. (read timeout=600)
+Traceback (most recent call last):
+  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 563, in <module>
+    main()
+    ~~~~^^
+  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 557, in main
+    run(ev, st, model, n_clouds=a.clouds, lc_min=a.lc_min, seed=a.seed)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 491, in run
+    results[event.name], df = validate_event(event, st, model, **kw)
+                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 455, in validate_event
+    frags, book = catalogued_fragments(st, event.intl_designator_prefix, event.parent_norad, event.event_utc,
+                  ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                       chunk, limit)
+                                       ^^^^^^^^^^^^^
+  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 214, in catalogued_fragments
+    roster = [r for r in st.query(roster_path(prefix)) if re.match(rf"{re.escape(prefix)}[A-Z]", r["OBJECT_ID"] or "")]
+                         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 130, in query
+    rows = client.query(path)
+  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/observatory/spacetrack.py", line 72, in query
+    raise RuntimeError(f"Space-Track query failed after {max_tries} tries: {path[:120]}")
+RuntimeError: Space-Track query failed after 8 tries: class/gp_history/OBJECT_ID/%5E2000-055/predicates/NORAD_CAT_ID,OBJECT_ID,OBJECT_TYPE/distinct/true/orderby/NORAD_CAT_ID%
+seconds: 4504 ok: 0
