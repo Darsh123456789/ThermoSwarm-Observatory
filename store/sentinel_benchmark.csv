@@ -7,3 +7,5 @@ day,reference,reference_events,matched,recall,dTCA_s_median,dmiss_km_median,erro
 2026-12-22,cdm_public,97,78,0.8041,0.068,0.359,
 2026-12-23,socrates,68570,39006,0.5688,0.082,0.209,
 2026-12-23,cdm_public,105,78,0.7429,0.087,0.406,
+2026-12-24,socrates,70821,40713,0.5749,0.121,0.243,
+2026-12-24,cdm_public,96,82,0.8542,0.104,0.31,
