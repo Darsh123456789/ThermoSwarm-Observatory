@@ -1,0 +1,13 @@
+03:31:13 event Kosmos 2499
+03:31:13   query start: class/gp_history/NORAD_CAT_ID/39765/EPOCH/2022-12-05--2023-01-14/predicates/NORAD_CAT_ID,OBJECT_ID,OBJECT_TYPE
+03:31:14   query end:   0 s
+03:31:14   query start: class/satcat/INTLDES/%5E2014-028/CURRENT/Y/predicates/NORAD_CAT_ID,INTLDES,OBJECT_TYPE/orderby/NORAD_CAT_ID%20
+03:31:14   query end:   0 s
+03:31:14   query start: class/gp_history/NORAD_CAT_ID/49924,49925,49926,49927,49928,49929,49930,49931,49932,49933,49934,49935,49936,49
+03:31:32   query end:   17 s
+03:31:32   query start: class/gp_history/NORAD_CAT_ID/55717,55718,55719,55720,55721,55722,55723,55724,55725,55726,55727,55728,55729,55
+03:31:33   query end:   1 s
+03:31:33   query start: class/gp_history/NORAD_CAT_ID/59319,59373,60608,60609,60610,60611,60612,60613,60614,60615,60616,60617,60618,60
+03:31:33   query end:   1 s
+03:31:50   52 fragments; inside 95%: sbm 0.98, dv_x0.5 0.88, dv_x2 0.98, parent_only 0.02
+seconds: 38 ok: 1
