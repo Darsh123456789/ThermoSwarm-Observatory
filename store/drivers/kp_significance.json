@@ -1,272 +1,701 @@
 {
  "period": [
   "2024-03-01 03:00:00",
-  "2026-12-18 21:00:00"
+  "2026-12-21 21:00:00"
  ],
  "lead_bins": {
   "0-6h": {
-   "n": 15263,
+   "n": 15305,
    "storm_intervals": 320,
    "storm_episodes": 88,
-   "dm_p": 6.749937224212874e-229,
-   "dm_p_long": 8.22677802428741e-91,
-   "auc": 0.9262074300759078,
-   "brier_skill": 0.3100100087465979,
-   "coverage80": 0.739631789294372,
+   "dm_p": 9.815130151597075e-232,
+   "dm_p_long": 3.3674547452229093e-93,
+   "auc": 0.9252344122759185,
+   "brier_skill": 0.31576078191473966,
+   "coverage80": 0.7382927307164784,
    "mae": {
-    "ours_minus_noaa": -0.49399813811234883,
-    "ci95": {
-     "3-day blocks": [
-      -0.530559884360703,
-      -0.45676275034336106
-     ],
-     "27-day blocks": [
-      -0.535645077026139,
-      -0.4549203369581698
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": -0.4987490378580659,
+    "ci95": [
+     -0.5362802763296719,
+     -0.4612177993864599
+    ],
+    "block_days": 8
    },
    "heidke": {
-    "ours_minus_noaa": 0.26123175330606374,
-    "ci95": {
-     "3-day blocks": [
-      0.20969545268757117,
-      0.3131729977047997
-     ],
-     "27-day blocks": [
-      0.20960514195390875,
-      0.309883222781976
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": 0.2645792410721062,
+    "ci95": [
+     0.20933996580456138,
+     0.31981851633965097
+    ],
+    "block_days": 6
    },
    "ets": {
-    "ours_minus_noaa": 0.19377752783197733,
-    "ci95": {
-     "3-day blocks": [
-      0.15246194749131955,
-      0.2335893926738818
-     ],
-     "27-day blocks": [
-      0.15264325526633402,
-      0.22988583014670164
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": 0.196612721667988,
+    "ci95": [
+     0.1560496265733059,
+     0.23717581676267008
+    ],
+    "block_days": 6
    },
    "mae_storm": {
-    "ours_minus_noaa": -0.295998856984079,
-    "ci95": {
-     "3-day blocks": [
-      -0.45737002083792266,
-      -0.13160547374685153
-     ],
-     "27-day blocks": [
-      -0.44081065328559854,
-      -0.13563221773761358
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": -0.27258689776062983,
+    "ci95": [
+     -0.4367579101967145,
+     -0.10841588532454516
+    ],
+    "block_days": 6
    }
   },
   "6-24h": {
-   "n": 45744,
+   "n": 45870,
    "storm_intervals": 320,
    "storm_episodes": 88,
-   "dm_p": 9.065840341083073e-42,
-   "dm_p_long": 2.6294583482342436e-35,
-   "auc": 0.8407125492695131,
-   "brier_skill": 0.11492070840795943,
-   "coverage80": 0.7276364113326338,
+   "dm_p": 8.32565704447602e-44,
+   "dm_p_long": 1.6007783968831695e-37,
+   "auc": 0.8387514382845872,
+   "brier_skill": 0.11456848509315676,
+   "coverage80": 0.7264644351464435,
    "mae": {
-    "ours_minus_noaa": -0.27536054106312613,
-    "ci95": {
-     "3-day blocks": [
-      -0.3132694352184132,
-      -0.23790827848785412
-     ],
-     "27-day blocks": [
-      -0.31697696183725177,
-      -0.23462127371441832
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": -0.280837147188961,
+    "ci95": [
+     -0.31838121455920765,
+     -0.2432930798187144
+    ],
+    "block_days": 8
    },
    "heidke": {
-    "ours_minus_noaa": 0.09113279130148236,
-    "ci95": {
-     "3-day blocks": [
-      0.04424943535471366,
-      0.1351640500352031
-     ],
-     "27-day blocks": [
-      0.048739864073670404,
-      0.13122934204359485
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": 0.09248841812426342,
+    "ci95": [
+     0.042011002433904064,
+     0.14296583381462277
+    ],
+    "block_days": 10
    },
    "ets": {
-    "ours_minus_noaa": 0.058035243702461936,
-    "ci95": {
-     "3-day blocks": [
-      0.027618598985239044,
-      0.08697193978195962
-     ],
-     "27-day blocks": [
-      0.03132386517995577,
-      0.08344397400804965
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": 0.058815503493598445,
+    "ci95": [
+     0.028792697355202335,
+     0.08883830963199456
+    ],
+    "block_days": 9
    },
    "mae_storm": {
-    "ours_minus_noaa": 0.7621021448880776,
-    "ci95": {
-     "3-day blocks": [
-      0.5279568452775685,
-      0.9802020492605784
-     ],
-     "27-day blocks": [
-      0.536914607969896,
-      0.990217712478325
-     ]
-    },
-    "verdict": "worse"
+    "ours_minus_noaa": 0.784149318621421,
+    "ci95": [
+     0.5498655707687427,
+     1.0184330664740995
+    ],
+    "block_days": 11
    }
   },
   "24-48h": {
-   "n": 60840,
-   "storm_intervals": 316,
+   "n": 60980,
+   "storm_intervals": 315,
    "storm_episodes": 88,
-   "dm_p": 2.610362049328489e-13,
-   "dm_p_long": 2.4217653908542403e-12,
-   "auc": 0.7550303976062874,
-   "brier_skill": 0.0483210629748797,
-   "coverage80": 0.7180637738330046,
+   "dm_p": 9.9712640959531e-14,
+   "dm_p_long": 9.314559033165514e-13,
+   "auc": 0.7531784631768658,
+   "brier_skill": 0.04999904925392762,
+   "coverage80": 0.7172152645728149,
    "mae": {
-    "ours_minus_noaa": -0.14753220479869267,
-    "ci95": {
-     "3-day blocks": [
-      -0.1857916910776681,
-      -0.10941255682237637
-     ],
-     "27-day blocks": [
-      -0.18587824263512445,
-      -0.10583543775802615
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": -0.15105765649395808,
+    "ci95": [
+     -0.18978764698718914,
+     -0.11232766600072702
+    ],
+    "block_days": 6
    },
    "heidke": {
-    "ours_minus_noaa": 0.028551699989150414,
-    "ci95": {
-     "3-day blocks": [
-      -0.014282023690735548,
-      0.0701178657969912
-     ],
-     "27-day blocks": [
-      -0.019108772088963045,
-      0.07477025784633383
-     ]
-    },
-    "verdict": "not shown"
+    "ours_minus_noaa": 0.0380453210823789,
+    "ci95": [
+     -0.0025969671487810833,
+     0.07868760931353888
+    ],
+    "block_days": 27
    },
    "ets": {
-    "ours_minus_noaa": 0.016657226253432772,
-    "ci95": {
-     "3-day blocks": [
-      -0.008308872203963667,
-      0.040895581548987196
-     ],
-     "27-day blocks": [
-      -0.011184579226409258,
-      0.043795094764964834
-     ]
-    },
-    "verdict": "not shown"
+    "ours_minus_noaa": 0.02226854598412746,
+    "ci95": [
+     -0.0034785422058054433,
+     0.048015634174060365
+    ],
+    "block_days": 28
    },
    "mae_storm": {
-    "ours_minus_noaa": 1.0640602751185715,
-    "ci95": {
-     "3-day blocks": [
-      0.8435977030133843,
-      1.26815879912289
-     ],
-     "27-day blocks": [
-      0.8509260948777595,
-      1.2780268027396984
-     ]
-    },
-    "verdict": "worse"
+    "ours_minus_noaa": 1.087942799329758,
+    "ci95": [
+     0.8438607839004376,
+     1.332024814759078
+    ],
+    "block_days": 13
    }
   },
   "48-72h": {
-   "n": 26533,
+   "n": 26572,
    "storm_intervals": 261,
    "storm_episodes": 82,
-   "dm_p": 1.244915716243981e-05,
-   "dm_p_long": 1.5456259588186557e-05,
-   "auc": 0.6953724434462415,
-   "brier_skill": 0.020239385281316524,
-   "coverage80": 0.7171823766630234,
+   "dm_p": 1.324560263918454e-05,
+   "dm_p_long": 1.6322519447741762e-05,
+   "auc": 0.6898879220197377,
+   "brier_skill": 0.018901514796120122,
+   "coverage80": 0.7164616946857724,
    "mae": {
-    "ours_minus_noaa": -0.08970790794368111,
-    "ci95": {
-     "3-day blocks": [
-      -0.12666795131241146,
-      -0.05304066409464681
-     ],
-     "27-day blocks": [
-      -0.12399268272430769,
-      -0.05169242565344996
-     ]
-    },
-    "verdict": "better"
+    "ours_minus_noaa": -0.08932785085529593,
+    "ci95": [
+     -0.12895460782279317,
+     -0.049701093887798684
+    ],
+    "block_days": 8
    },
    "heidke": {
-    "ours_minus_noaa": 0.040246055652317494,
-    "ci95": {
-     "3-day blocks": [
-      -0.0015903183815705534,
-      0.08774388660575287
-     ],
-     "27-day blocks": [
-      -0.007139959316988509,
-      0.09155304424569023
-     ]
-    },
-    "verdict": "not shown"
+    "ours_minus_noaa": 0.049104846583669925,
+    "ci95": [
+     -0.017790043554129498,
+     0.11599973672146935
+    ],
+    "block_days": 25
    },
    "ets": {
-    "ours_minus_noaa": 0.022160660693994604,
-    "ci95": {
-     "3-day blocks": [
-      -0.00083424099949956,
-      0.048678288153554176
-     ],
-     "27-day blocks": [
-      -0.0038965353705739158,
-      0.05052173553364003
-     ]
-    },
-    "verdict": "not shown"
+    "ours_minus_noaa": 0.02717907856507891,
+    "ci95": [
+     -0.009875590571462416,
+     0.06423374770162024
+    ],
+    "block_days": 25
    },
    "mae_storm": {
-    "ours_minus_noaa": 0.7606481644303926,
-    "ci95": {
-     "3-day blocks": [
-      0.6033379938914386,
-      0.927127554288316
-     ],
-     "27-day blocks": [
-      0.6049922347634282,
-      0.910388544536345
-     ]
-    },
-    "verdict": "worse"
+    "ours_minus_noaa": 0.7664602424787441,
+    "ci95": [
+     0.5804503943762889,
+     0.9524700905811994
+    ],
+    "block_days": 6
    }
+  }
+ },
+ "claims": {
+  "mae 0-6h vs noaa": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 0-6h vs persistence": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 0-6h vs climatology": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 6-24h vs noaa": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 6-24h vs persistence": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 6-24h vs climatology": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 24-48h vs noaa": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 24-48h vs persistence": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 24-48h vs climatology": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 48-72h vs noaa": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 48-72h vs persistence": {
+   "claim": "better",
+   "why_not": []
+  },
+  "mae 48-72h vs climatology": {
+   "claim": "better",
+   "why_not": []
+  },
+  "heidke_kp5 0-6h vs noaa": {
+   "claim": "better",
+   "why_not": []
+  },
+  "heidke_kp5 0-6h vs persistence": {
+   "claim": "not shown",
+   "why_not": [
+    "corrected p-value 0.5 is not below 0.05",
+    "corrected long-lag p-value 0.493 is not below 0.05",
+    "interval includes zero"
+   ]
+  },
+  "heidke_kp5 6-24h vs noaa": {
+   "claim": "better",
+   "why_not": []
+  },
+  "heidke_kp5 6-24h vs persistence": {
+   "claim": "not shown",
+   "why_not": [
+    "corrected p-value 0.173 is not below 0.05",
+    "corrected long-lag p-value 0.185 is not below 0.05",
+    "interval includes zero"
+   ]
+  },
+  "heidke_kp5 24-48h vs noaa": {
+   "claim": "not shown",
+   "why_not": [
+    "corrected p-value 0.173 is not below 0.05",
+    "corrected long-lag p-value 0.185 is not below 0.05",
+    "interval includes zero"
+   ]
+  },
+  "heidke_kp5 24-48h vs persistence": {
+   "claim": "better",
+   "why_not": []
+  },
+  "heidke_kp5 48-72h vs noaa": {
+   "claim": "not shown",
+   "why_not": [
+    "corrected p-value 0.173 is not below 0.05",
+    "corrected long-lag p-value 0.185 is not below 0.05",
+    "interval includes zero"
+   ]
+  },
+  "heidke_kp5 48-72h vs persistence": {
+   "claim": "better",
+   "why_not": []
+  }
+ },
+ "headline": {
+  "alpha": 0.05,
+  "min_episodes": 10,
+  "correction": "Holm",
+  "family_size": 20,
+  "is_default_list": true,
+  "scores": [
+   {
+    "name": "mae 0-6h vs noaa",
+    "score": "mae",
+    "lead_bin": "0-6h",
+    "reference": "noaa",
+    "estimate": -0.4987490378580659,
+    "higher_is_better": false,
+    "ci95": [
+     -0.5362802763296719,
+     -0.4612177993864599
+    ],
+    "p_value": 9.815130151597075e-232,
+    "p_value_long_lag": 3.3674547452229093e-93,
+    "n_issues": 7654,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 1.963026030319415e-230,
+    "p_long_lag_holm": 6.734909490445818e-92
+   },
+   {
+    "name": "mae 0-6h vs persistence",
+    "score": "mae",
+    "lead_bin": "0-6h",
+    "reference": "persistence",
+    "estimate": -0.08884292475122213,
+    "higher_is_better": false,
+    "ci95": [
+     -0.10358706337456702,
+     -0.07409878612787724
+    ],
+    "p_value": 4.7592067972334985e-40,
+    "p_value_long_lag": 1.749472870253838e-28,
+    "n_issues": 7654,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 7.138810195850248e-39,
+    "p_long_lag_holm": 2.449262018355373e-27
+   },
+   {
+    "name": "mae 0-6h vs climatology",
+    "score": "mae",
+    "lead_bin": "0-6h",
+    "reference": "climatology",
+    "estimate": -0.5401291583818619,
+    "higher_is_better": false,
+    "ci95": [
+     -0.620167472367098,
+     -0.46009084439662584
+    ],
+    "p_value": 2.0928363491757484e-162,
+    "p_value_long_lag": 1.4033080580504357e-49,
+    "n_issues": 7654,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 3.976389063433922e-161,
+    "p_long_lag_holm": 2.6662853102958277e-48
+   },
+   {
+    "name": "mae 6-24h vs noaa",
+    "score": "mae",
+    "lead_bin": "6-24h",
+    "reference": "noaa",
+    "estimate": -0.280837147188961,
+    "higher_is_better": false,
+    "ci95": [
+     -0.31838121455920765,
+     -0.2432930798187144
+    ],
+    "p_value": 8.32565704447602e-44,
+    "p_value_long_lag": 1.6007783968831695e-37,
+    "n_issues": 7650,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 1.3321051271161632e-42,
+    "p_long_lag_holm": 2.5612454350130712e-36
+   },
+   {
+    "name": "mae 6-24h vs persistence",
+    "score": "mae",
+    "lead_bin": "6-24h",
+    "reference": "persistence",
+    "estimate": -0.2026201854714751,
+    "higher_is_better": false,
+    "ci95": [
+     -0.22642587263135067,
+     -0.1788144983115995
+    ],
+    "p_value": 2.559177306563728e-52,
+    "p_value_long_lag": 3.1897105300367456e-43,
+    "n_issues": 7650,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 4.6065191518147103e-51,
+    "p_long_lag_holm": 5.741478954066143e-42
+   },
+   {
+    "name": "mae 6-24h vs climatology",
+    "score": "mae",
+    "lead_bin": "6-24h",
+    "reference": "climatology",
+    "estimate": -0.32071754048439116,
+    "higher_is_better": false,
+    "ci95": [
+     -0.3932735778634773,
+     -0.24816150310530508
+    ],
+    "p_value": 2.51475315379126e-32,
+    "p_value_long_lag": 3.3541389968113456e-24,
+    "n_issues": 7650,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 3.269179099928638e-31,
+    "p_long_lag_holm": 4.3603806958547494e-23
+   },
+   {
+    "name": "mae 24-48h vs noaa",
+    "score": "mae",
+    "lead_bin": "24-48h",
+    "reference": "noaa",
+    "estimate": -0.15105765649395808,
+    "higher_is_better": false,
+    "ci95": [
+     -0.18978764698718914,
+     -0.11232766600072702
+    ],
+    "p_value": 9.9712640959531e-14,
+    "p_value_long_lag": 9.314559033165514e-13,
+    "n_issues": 7638,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 9.9712640959531e-13,
+    "p_long_lag_holm": 9.314559033165514e-12
+   },
+   {
+    "name": "mae 24-48h vs persistence",
+    "score": "mae",
+    "lead_bin": "24-48h",
+    "reference": "persistence",
+    "estimate": -0.33292238449817724,
+    "higher_is_better": false,
+    "ci95": [
+     -0.3715152304710514,
+     -0.2943295385253031
+    ],
+    "p_value": 6.201546612692164e-44,
+    "p_value_long_lag": 2.0796167890461216e-38,
+    "n_issues": 7638,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 1.054262924157668e-42,
+    "p_long_lag_holm": 3.535348541378407e-37
+   },
+   {
+    "name": "mae 24-48h vs climatology",
+    "score": "mae",
+    "lead_bin": "24-48h",
+    "reference": "climatology",
+    "estimate": -0.20611144187622799,
+    "higher_is_better": false,
+    "ci95": [
+     -0.27215096411449224,
+     -0.14007191963796375
+    ],
+    "p_value": 5.629046126018467e-15,
+    "p_value_long_lag": 4.760829551437022e-13,
+    "n_issues": 7638,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 6.191950738620314e-14,
+    "p_long_lag_holm": 5.236912506580724e-12
+   },
+   {
+    "name": "mae 48-72h vs noaa",
+    "score": "mae",
+    "lead_bin": "48-72h",
+    "reference": "noaa",
+    "estimate": -0.08932785085529593,
+    "higher_is_better": false,
+    "ci95": [
+     -0.12895460782279317,
+     -0.049701093887798684
+    ],
+    "p_value": 1.324560263918454e-05,
+    "p_value_long_lag": 1.6322519447741762e-05,
+    "n_issues": 6649,
+    "n_episodes": 82,
+    "reason": null,
+    "p_holm": 0.00010596482111347632,
+    "p_long_lag_holm": 0.0001305801555819341
+   },
+   {
+    "name": "mae 48-72h vs persistence",
+    "score": "mae",
+    "lead_bin": "48-72h",
+    "reference": "persistence",
+    "estimate": -0.4212963552216027,
+    "higher_is_better": false,
+    "ci95": [
+     -0.4715083212209359,
+     -0.3710843892222695
+    ],
+    "p_value": 1.0914351649871418e-35,
+    "p_value_long_lag": 3.7650791623823914e-31,
+    "n_issues": 6649,
+    "n_episodes": 82,
+    "reason": null,
+    "p_holm": 1.5280092309819985e-34,
+    "p_long_lag_holm": 5.647618743573587e-30
+   },
+   {
+    "name": "mae 48-72h vs climatology",
+    "score": "mae",
+    "lead_bin": "48-72h",
+    "reference": "climatology",
+    "estimate": -0.17250248067281104,
+    "higher_is_better": false,
+    "ci95": [
+     -0.23228447826337612,
+     -0.11272048308224597
+    ],
+    "p_value": 1.4915307895345958e-10,
+    "p_value_long_lag": 1.3180612101550717e-09,
+    "n_issues": 6649,
+    "n_episodes": 82,
+    "reason": null,
+    "p_holm": 1.3423777105811362e-09,
+    "p_long_lag_holm": 1.1862550891395645e-08
+   },
+   {
+    "name": "heidke_kp5 0-6h vs noaa",
+    "score": "heidke_kp5",
+    "lead_bin": "0-6h",
+    "reference": "noaa",
+    "estimate": 0.2645792410721062,
+    "higher_is_better": true,
+    "ci95": [
+     0.20933996580456138,
+     0.31981851633965097
+    ],
+    "p_value": 2.6796937158933994e-25,
+    "p_value_long_lag": 9.70398226140644e-21,
+    "n_issues": 7654,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 3.2156324590720795e-24,
+    "p_long_lag_holm": 1.1644778713687729e-19
+   },
+   {
+    "name": "heidke_kp5 0-6h vs persistence",
+    "score": "heidke_kp5",
+    "lead_bin": "0-6h",
+    "reference": "persistence",
+    "estimate": 0.014766967776848605,
+    "higher_is_better": true,
+    "ci95": [
+     -0.03353497656058461,
+     0.06306891211428181
+    ],
+    "p_value": 0.499919046641921,
+    "p_value_long_lag": 0.493443807324628,
+    "n_issues": 7654,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 0.499919046641921,
+    "p_long_lag_holm": 0.493443807324628
+   },
+   {
+    "name": "heidke_kp5 6-24h vs noaa",
+    "score": "heidke_kp5",
+    "lead_bin": "6-24h",
+    "reference": "noaa",
+    "estimate": 0.09248841812426342,
+    "higher_is_better": true,
+    "ci95": [
+     0.042011002433904064,
+     0.14296583381462277
+    ],
+    "p_value": 8.951546292855453e-05,
+    "p_value_long_lag": 0.00010357518010506726,
+    "n_issues": 7650,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 0.0006266082404998817,
+    "p_long_lag_holm": 0.0007250262607354709
+   },
+   {
+    "name": "heidke_kp5 6-24h vs persistence",
+    "score": "heidke_kp5",
+    "lead_bin": "6-24h",
+    "reference": "persistence",
+    "estimate": 0.06731717329944689,
+    "higher_is_better": true,
+    "ci95": [
+     -0.010642141159953891,
+     0.14527648775884766
+    ],
+    "p_value": 0.04424858724716098,
+    "p_value_long_lag": 0.04631981503685803,
+    "n_issues": 7650,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 0.1734080488635053,
+    "p_long_lag_holm": 0.18503884026171333
+   },
+   {
+    "name": "heidke_kp5 24-48h vs noaa",
+    "score": "heidke_kp5",
+    "lead_bin": "24-48h",
+    "reference": "noaa",
+    "estimate": 0.0380453210823789,
+    "higher_is_better": true,
+    "ci95": [
+     -0.0025969671487810833,
+     0.07868760931353888
+    ],
+    "p_value": 0.043352012215876326,
+    "p_value_long_lag": 0.04625971006542833,
+    "n_issues": 7638,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 0.1734080488635053,
+    "p_long_lag_holm": 0.18503884026171333
+   },
+   {
+    "name": "heidke_kp5 24-48h vs persistence",
+    "score": "heidke_kp5",
+    "lead_bin": "24-48h",
+    "reference": "persistence",
+    "estimate": 0.10726320402702612,
+    "higher_is_better": true,
+    "ci95": [
+     0.023239707647948374,
+     0.19128670040610385
+    ],
+    "p_value": 0.005184846612304364,
+    "p_value_long_lag": 0.005471470749819732,
+    "n_issues": 7638,
+    "n_episodes": 88,
+    "reason": null,
+    "p_holm": 0.02592423306152182,
+    "p_long_lag_holm": 0.027357353749098662
+   },
+   {
+    "name": "heidke_kp5 48-72h vs noaa",
+    "score": "heidke_kp5",
+    "lead_bin": "48-72h",
+    "reference": "noaa",
+    "estimate": 0.049104846583669925,
+    "higher_is_better": true,
+    "ci95": [
+     -0.017790043554129498,
+     0.11599973672146935
+    ],
+    "p_value": 0.04927585984977184,
+    "p_value_long_lag": 0.055780678410125975,
+    "n_issues": 6649,
+    "n_episodes": 82,
+    "reason": null,
+    "p_holm": 0.1734080488635053,
+    "p_long_lag_holm": 0.18503884026171333
+   },
+   {
+    "name": "heidke_kp5 48-72h vs persistence",
+    "score": "heidke_kp5",
+    "lead_bin": "48-72h",
+    "reference": "persistence",
+    "estimate": 0.11442968717546048,
+    "higher_is_better": true,
+    "ci95": [
+     0.023103534749118637,
+     0.20575583960180233
+    ],
+    "p_value": 0.0031334949132145896,
+    "p_value_long_lag": 0.003902708675132557,
+    "n_issues": 6649,
+    "n_episodes": 82,
+    "reason": null,
+    "p_holm": 0.018800969479287537,
+    "p_long_lag_holm": 0.023416252050795342
+   }
+  ]
+ },
+ "storm_lead_time": {
+  "ours_storm_warning": {
+   "n_warned": 22,
+   "fraction_warned": 0.25287356321839083,
+   "median_lead_h_when_warned": 7.5,
+   "mean_lead_h_missed_as_0": 3.689655172413793,
+   "ours_storm_warning_earlier": 0,
+   "ours_storm_warning_later": 0,
+   "same": 87
+  },
+  "ours_q50": {
+   "n_warned": 0,
+   "fraction_warned": 0.0,
+   "median_lead_h_when_warned": null,
+   "mean_lead_h_missed_as_0": 0.0,
+   "ours_storm_warning_earlier": 22,
+   "ours_storm_warning_later": 0,
+   "same": 65
+  },
+  "noaa": {
+   "n_warned": 20,
+   "fraction_warned": 0.22988505747126436,
+   "median_lead_h_when_warned": 39.0,
+   "mean_lead_h_missed_as_0": 8.689655172413794,
+   "ours_storm_warning_earlier": 14,
+   "ours_storm_warning_later": 14,
+   "same": 59
+  },
+  "persistence": {
+   "n_warned": 0,
+   "fraction_warned": 0.0,
+   "median_lead_h_when_warned": null,
+   "mean_lead_h_missed_as_0": 0.0,
+   "ours_storm_warning_earlier": 22,
+   "ours_storm_warning_later": 0,
+   "same": 65
   }
  }
 }
