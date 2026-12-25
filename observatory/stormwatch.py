@@ -25,7 +25,7 @@ WHATIF_KP = 6.0          # G2
 def level(kp):
     if kp is None or not np.isfinite(kp) or kp < KP_STORM - 1e-6:
         return "NONE"
-    return "WARNING" if kp >= 6.67 - 1e-6 else "WATCH"
+    return "WARNING" if kp >= KP_STORM + 2 - 1e-6 else "WATCH"
 
 
 def error_table(em, rule, kp):

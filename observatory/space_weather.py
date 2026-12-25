@@ -21,7 +21,8 @@ def main():
     kp_live.log_forecast(fc)
     fc = fc.sort_values("valid")
     peak = fc.loc[fc.q50.idxmax()]
-    out = dict(issued=str(fc.issue.iloc[0]), model=str(fc.model.iloc[0]),
+    out = dict(issued=str(fc.issue.iloc[0]), model="+".join(sorted(fc.model.unique())),
+               missing_inputs=str(fc.missing_inputs.iloc[0]),
                peak=dict(valid=str(peak.valid), q50=float(peak.q50), q90=float(peak.q90)),
                storm_probability_max=float(fc.p_storm.max()) if "p_storm" in fc else None,
                storm_warning=bool(fc.storm_warning.any()) if "storm_warning" in fc else None,

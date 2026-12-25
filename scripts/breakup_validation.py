@@ -67,9 +67,9 @@ LAG_BINS = [("0-30 d", 0, 30), ("30-180 d", 30, 180), (">180 d", 180, np.inf)]
 PARENT_BEFORE_D, PARENT_AFTER_D = 30, 10
 
 # Colliding mass (kg) and speed (km/s); the events table has no column for them. The Iridium/Kosmos masses
-# are from ODQN 13-2, which gives "more than 11 km/s". The Kosmos 1408 interceptor is not public: its
-# numbers are placeholders that only put the event well inside the catastrophic regime (> 40 J/g).
-PROJECTILE = {24946: (900.0, 11.6), 22675: (560.0, 11.6), 13552: (50.0, 6.0)}
+# are from ODQN 13-2, which gives "more than 11 km/s". Kosmos 1408: 4.6 km/s is from Oltrogge et al. (AMOS
+# 2022, Table 1); the interceptor's mass is not public, 50 kg is a placeholder (300 J/g, catastrophic > 40).
+PROJECTILE = {24946: (900.0, 11.6), 22675: (560.0, 11.6), 13552: (50.0, 4.6)}
 
 RE, MU, J2 = 6378.135, 398600.8, 0.001082616        # WGS-72, the constants SGP4 element sets are made with
 TLE_RE = re.compile(r"[12] [0-9A-Z]\d{4}[UCS ] *\d")
@@ -125,11 +125,13 @@ class CachedSpaceTrack:
         if f.exists() and not self.refresh:
             with gzip.open(f, "rt") as fh:
                 return json.load(fh)["rows"]
-        client = self._connect()
+        client, t0 = self._connect(), time.time()
+        log("  query start:", path[:110])
         try:
             rows = client.query(path)
         finally:
             self.times_path.write_text(json.dumps(client.times))
+            log(f"  query end:   {time.time() - t0:.0f} s")
         tmp = f.with_suffix(".tmp")
         with gzip.open(tmp, "wt") as fh:
             json.dump({"path": path, "rows": rows}, fh)
@@ -148,9 +150,11 @@ def parent_path(norad, event):
 
 
 def roster_path(prefix):
-    """Every object ever tracked under the launch (%5E is ^, Space-Track's 'starts with')."""
-    return (f"class/gp_history/OBJECT_ID/%5E{prefix}/predicates/NORAD_CAT_ID,OBJECT_ID,OBJECT_TYPE/"
-            "distinct/true/orderby/NORAD_CAT_ID%20asc/format/json")
+    """Every object ever catalogued under the launch, decayed ones included (%5E is ^, Space-Track's 'starts
+    with'). From the satellite catalogue: the same question to gp_history has to read all element sets of all
+    objects and never finished (22-23 December 2026, eight tries per event)."""
+    return (f"class/satcat/INTLDES/%5E{prefix}/CURRENT/Y/predicates/NORAD_CAT_ID,INTLDES,OBJECT_TYPE/"
+            "orderby/NORAD_CAT_ID%20asc/format/json")
 
 
 def first_sets_path(ids, after=None, limit=5000):
@@ -211,7 +215,7 @@ def first_element_sets(st, ids, chunk=200, limit=5000):
 def catalogued_fragments(st, prefix, parent_norad, event, chunk=200, limit=5000):
     """(DataFrame of fragments with Satrec and lag, bookkeeping). The launch prefix also matches the payloads
     and stages of the same launch and debris shed before the event; none of those are fragments."""
-    roster = [r for r in st.query(roster_path(prefix)) if re.match(rf"{re.escape(prefix)}[A-Z]", r["OBJECT_ID"] or "")]
+    roster = [r for r in st.query(roster_path(prefix)) if re.match(rf"{re.escape(prefix)}[A-Z]", r["INTLDES"] or "")]
     if not roster:
         raise ValueError(f"no object found under {prefix}")
     types = {int(r["NORAD_CAT_ID"]): (r.get("OBJECT_TYPE") or "").upper() for r in roster}
@@ -305,7 +309,9 @@ class Cloud:
 
 # ---------------------------------------------------------------- simulation
 def simulate(model, event, r, v, is_rb, n_clouds, lc_min, seed):
-    """{variant: (satrecs, cloud number)}. All variants share fragments and directions; only |dv| differs."""
+    """{variant: (satrecs, cloud number)}. All variants share fragments and directions; only |dv| differs.
+    cloud_satrecs gives None for a fragment without an element set (hyperbolic, above all at dv x 2); it has
+    left the Earth and is left out."""
     out = {k: ([], []) for k in VARIANTS}
     m_proj, speed = PROJECTILE.get(int(event.parent_norad), (None, None)) if event.kind == "collision" else (None, None)
     if event.kind == "collision" and m_proj is None:
@@ -322,6 +328,7 @@ def simulate(model, event, r, v, is_rb, n_clouds, lc_min, seed):
             sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
             if len(sats) != len(f):
                 raise ValueError("cloud_satrecs must return one Satrec per fragment")
+            sats = [s for s in sats if s is not None]
             out[name][0].extend(sats)
             out[name][1].extend([c] * len(sats))
     return out

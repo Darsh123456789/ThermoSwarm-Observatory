@@ -7,7 +7,7 @@ For the objects in today's riskiest close approaches (and a watch list), every r
 2. computes its physics-based position uncertainty at each of its approach times (orbit fit + an
    ensemble of plausible atmospheres from the AI model's intervals + the calibrated model-error
    term, store/predictor/floor.json) and recomputes the collision probability with it (pc_phys);
-3. stores the fits (store/predictor/fits/<day>.parquet, private) so that tomorrow's run can test
+3. stores the fits (.cache/predictor_fits/<day>.parquet, private) so that tomorrow's run can test
    whether each object stayed on its predicted course, and runs that test on yesterday's fits:
    deviations get a cause (atmosphere, impulse, drag change, operator-plan departure, unexplained).
 """
@@ -21,7 +21,7 @@ import pandas as pd
 from . import config as C
 from . import predictor as P
 
-FITS = C.STORE / "predictor" / "fits"
+FITS = C.CACHE / "predictor_fits"          # Actions cache, never committed (derived from Space-Track sets)
 _FCST = None            # SWPC Kp forecasts (archive + live), loaded once per run in physics_layer
 MAX_OBJECTS = int(os.environ.get("PHYS_MAX_OBJECTS", "120"))
 BUDGET_S = float(os.environ.get("PHYS_BUDGET_S", "1800"))       # wall-clock budget for each of the two stages
@@ -46,7 +46,7 @@ def _model():
 
 def _floor():
     from .physcov import Floor
-    f = C.STORE / "predictor" / "floor.json"
+    f = P.fit_file("floor")
     return Floor.from_json(f.read_text()) if f.exists() else Floor()
 
 
@@ -81,11 +81,11 @@ def fit_object(args):
     drv = P.drivers_forecast(_drivers(), jd_now, _FCST) if _FCST is not None and len(_FCST) else P.drivers_persistence(_drivers(), jd_now)
     model = _model()
     floor = _floor()
-    bp, bs = P.b_prior(norad)
+    bp, bs = None, None      # P.b_prior (DISCOS) has not been validated: predictor_validation.py runs without it
     try:
         fn = (lambda env: _ml_mult(model, env, drv)) if model is not None else None
         fit = P.fit_orbit(lines, drv, span_days=SPAN_D, horizon_days=HORIZON_D, B_prior=bp,
-                          B_prior_sig=bs or 1.0, mult_fn=fn, iters=6)
+                          B_prior_sig=bs or 1.0, mult_fn=fn, **P.fit_settings())
         mult, sig = (fit.extra if fit.extra is not None else (None, None))
     except Exception as ex:                                              # noqa: BLE001
         return dict(norad=norad, error=str(ex)[:160]), None
@@ -95,13 +95,13 @@ def fit_object(args):
     pos_q = np.full((len(tq), 3), np.nan)
     if keep.any():
         order = np.argsort(tq[keep])
-        u = uncertainty(fit, tq[keep][order], sigma_ln=sig, mult_nominal=mult, n_ens=12)
+        u = uncertainty(fit, tq[keep][order], sigma_ln=sig, mult_nominal=mult, n_ens=16)      # as validated
         s = floor.sigma(u["total_no_floor"], tq[keep][order] / 86400.0)
         inv = np.empty_like(order)
         inv[order] = np.arange(len(order))
         sig_q[keep] = s[inv]
         pos_q[keep] = u["nominal"][inv]
-    rec = dict(norad=int(norad), jd0=float(fit.jd0), B=float(fit.B), rms=float(fit.rms), n_sets=int(fit.n_sets),
+    rec = dict(norad=int(norad), jd_now=float(jd_now), jd0=float(fit.jd0), B=float(fit.B), rms=float(fit.rms), n_sets=int(fit.n_sets),
                y0=[float(x) for x in fit.y0], cov=[float(x) for x in np.ravel(fit.cov)],
                ml=model is not None, b_prior=bp)
     return rec, (sig_q, pos_q, tq / 86400.0)
@@ -123,6 +123,57 @@ def watch_list(n=WATCH_N, seed=20261220):
     rng = np.random.default_rng(seed)
     k = min(n, len(d))
     return sorted(int(x) for x in rng.choice(d.norad.to_numpy(), k, replace=False))
+
+
+SETS = C.CACHE / "predictor_sets.parquet"       # Actions cache, never committed
+
+
+def with_stored_sets(hist, ids=None):
+    """The daily catalogue's sets plus every set downloaded for the fitted objects."""
+    cols = ["norad", "jd", "l1", "l2"]
+    h = hist[cols] if ids is None else hist[hist.norad.isin(ids)][cols]
+    if not SETS.exists():
+        return h
+    g = pd.read_parquet(SETS, columns=cols).dropna()
+    out = pd.concat([h, g if ids is None else g[g.norad.isin(ids)]], ignore_index=True)
+    return out[~out.assign(jd=out.jd.round(6)).duplicated(["norad", "jd"])].reset_index(drop=True)
+
+
+def recent_sets(hist, ids, now):
+    """Every element set of the last days for the objects to be fitted, as in the validation: the daily
+    catalogue only adds the newest set of each run (about one a day).
+
+    Space-Track asks that each historical set is downloaded once and kept. So the request is by creation
+    date, from the moment of the last request for that object, and the replies are stored. Without
+    credentials: what is already here."""
+    ids, now = sorted(int(i) for i in ids), pd.Timestamp(now)
+    if os.environ.get("SPACETRACK_USER") and os.environ.get("SPACETRACK_PASS") and ids:
+        from .spacetrack import SpaceTrack
+        old = pd.read_parquet(SETS) if SETS.exists() else pd.DataFrame(columns=["norad", "jd", "l1", "l2", "asked"])
+        oldest = now - pd.Timedelta(days=SPAN_D + 1)
+        asked = pd.to_datetime(old.groupby("norad").asked.max()).to_dict()
+        since = {i: max(pd.Timestamp(asked.get(i, oldest)), oldest).floor("s") for i in ids}
+        end = now.floor("s")
+        st, parts = SpaceTrack(), [old]
+        try:
+            for t0 in sorted(set(since.values())):
+                group = [i for i in ids if since[i] == t0 and t0 < end]
+                for k in range(0, len(group), 200):
+                    part = group[k:k + 200]
+                    rows = st.query(f"class/gp_history/NORAD_CAT_ID/{','.join(map(str, part))}/CREATION_DATE/"
+                                    f"{t0:%Y-%m-%dT%H:%M:%S}--{end:%Y-%m-%dT%H:%M:%S}/predicates/NORAD_CAT_ID,EPOCH,TLE_LINE1,"
+                                    "TLE_LINE2/orderby/NORAD_CAT_ID,EPOCH/format/json")
+                    parts.append(pd.DataFrame(dict(
+                        norad=[int(r["NORAD_CAT_ID"]) for r in rows], jd=[pd.Timestamp(r["EPOCH"]).to_julian_date() for r in rows],
+                        l1=[r["TLE_LINE1"] for r in rows], l2=[r["TLE_LINE2"] for r in rows], asked=end)))
+                    parts.append(pd.DataFrame(dict(norad=part, jd=np.nan, l1=None, l2=None, asked=end)))   # asked, also if empty
+        finally:
+            st.close()
+            new = pd.concat([p for p in parts if len(p)] or [old], ignore_index=True)
+            new = new[pd.to_datetime(new.asked) > now - pd.Timedelta(days=10)]
+            SETS.parent.mkdir(parents=True, exist_ok=True)
+            new.to_parquet(SETS, index=False)
+    return with_stored_sets(hist, ids)
 
 
 def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
@@ -148,11 +199,17 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
     watch = watch_list()
     objs_all = objs + [n for n in watch if n not in objs]
     tca_jd = pd.to_datetime(sel.tca).map(lambda t: t.to_julian_date()).to_numpy()
+    all_sets = False
+    try:
+        hist = recent_sets(hist, objs_all, now)
+        all_sets = SETS.exists()
+    except Exception as ex:                                              # noqa: BLE001
+        log["element_sets_error"] = f"{type(ex).__name__}: {ex}"[:200]
     h = hist[hist.norad.isin(objs_all) & (hist.jd >= jd_now - SPAN_D - 0.5) & (hist.jd <= jd_now + 0.01)]
     jobs = []
     for n, g in h.groupby("norad"):
         g = g.sort_values("jd")
-        if len(g) < 2:
+        if len(g) < 3:                                                    # as in the validation
             continue
         lines = list(zip(g.l1, g.l2))
         tq = np.r_[tca_jd[sel.i.to_numpy() == n], tca_jd[sel.j.to_numpy() == n]]
@@ -187,8 +244,10 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
             sig[n] = (tq, res[0], res[1], res[2])
     fits = pd.DataFrame(recs)
     if len(fits):
+        fits["all_sets"] = all_sets
         fits["watch"] = fits.norad.isin(set(watch) - set(objs))
     n_err = int(fits["error"].notna().sum()) if "error" in fits else 0
+    log["median_element_sets"] = float(fits.n_sets.median()) if "n_sets" in fits else None      # validation: 10
     log.update(objects=len(jobs), fitted=len(fits) - n_err, failed=n_err)
 
     def lookup(n, t):
@@ -199,7 +258,7 @@ def physics_layer(ev, hist, now, n_jobs=None, max_objects=MAX_OBJECTS):
         return (s[k], p[k], lead[k]) if abs(tq[k] - t) < 1e-6 and np.isfinite(s[k]).all() else (None, None, None)
 
     from .blend import Blend
-    bfile = C.STORE / "predictor" / "blend.json"
+    bfile = P.fit_file("blend")
     blend = Blend.from_json(bfile.read_text()) if bfile.exists() else Blend([1.0] * 9)
     pc_phys, sT1, sT2, miss_pred = [], [], [], []
     n_rejected = 0
@@ -261,6 +320,7 @@ def deviation_monitor(hist, now, max_age_d=2.5):
     drv_full = _drivers()
     model = _model()
     floor = _floor()
+    hist = with_stored_sets(hist)                # the fit's own newest set may only be there
     alerts, tested, outcomes = [], 0, []
     rows_band = []
     import time
@@ -276,7 +336,8 @@ def deviation_monitor(hist, now, max_age_d=2.5):
             continue
         from sgp4.api import Satrec
         ref = Satrec.twoline2rv(h.l1.iloc[-1], h.l2.iloc[-1])
-        drv = P.drivers_forecast(drv_full, r.jd0, _FCST) if _FCST is not None and len(_FCST) else P.drivers_persistence(drv_full, r.jd0)
+        known = float(getattr(r, "jd_now", r.jd0))                        # space weather known when the fit was made
+        drv = P.drivers_forecast(drv_full, known, _FCST) if _FCST is not None and len(_FCST) else P.drivers_persistence(drv_full, known)
         env = P.Environment(r.jd0, -600, (max_age_d + 0.2) * 86400, ref, drv)
         mult, sig = (_ml_mult(model, env, drv) if (model is not None and r.ml) else (None, None))
         fit = P.OrbitFit(r.jd0, np.array(r.y0), r.B, np.array(r.cov).reshape(7, 7), r.rms, env, 0, r.n_sets, 0.0)

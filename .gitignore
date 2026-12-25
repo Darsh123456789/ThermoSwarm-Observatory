@@ -12,3 +12,6 @@ store/breakup/cache/
 
 # NASA JSC ephemerides from Space-Track (never redistributed)
 store/jsc/cache/
+
+store/predictor/blend_errors.parquet
+store/predictor/fits/

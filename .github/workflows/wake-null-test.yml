@@ -1,0 +1,73 @@
+name: wake-null-test
+
+# Pre-registered wake null test (docs/wake_null_test_plan.md) on real element sets from Space-Track.
+# Element sets and approaches stay on the runner; only the result JSON is committed. The plan allows
+# one run, and Space-Track asks for each history to be downloaded once, so a second run must be
+# requested explicitly.
+on:
+  workflow_dispatch:
+    inputs:
+      rerun:
+        description: "Replace an existing result (needs an amendment in the plan)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spacetrack-jobs
+  cancel-in-progress: false
+
+env:
+  RESULT: store/wake/wake_null_test.json
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow one run only
+        env:
+          RERUN: ${{ inputs.rerun }}
+        run: |
+          if [ "$RERUN" != "true" ] && grep -qs '"status": "ok"' "$RESULT"; then
+            echo "::error::$RESULT already holds a result; the plan allows one run"
+            exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Offline tests, before anything is downloaded
+        run: python -m pytest -q tests/test_wake_null_test.py tests/test_wake_data.py
+      - name: Fetch element sets
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+        run: python scripts/wake_data.py
+      - name: Screen approaches
+        run: python scripts/wake_null_test.py screen --tles .cache/wake/tles.parquet --out .cache/wake/approaches.parquet --workers "$(nproc)"
+      - name: Test
+        run: python scripts/wake_null_test.py test --tles .cache/wake/tles.parquet --approaches .cache/wake/approaches.parquet --data-info .cache/wake/info.json --out "$RESULT"
+      - name: Commit the result only
+        run: |
+          if grep -qE '"[12] [0-9A-Z]{5}' "$RESULT"; then
+            echo "::error::element-set text in the result; not committing"
+            exit 1
+          fi
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add "$RESULT"
+          git diff --cached --quiet && exit 0
+          test "$(git diff --cached --name-only)" = "$RESULT"
+          git commit -m "Wake null test result"
+          for _ in 1 2 3; do
+            git pull --rebase --autostash -q && git push -q && exit 0
+            sleep 10
+          done
+          echo "::error::could not push the result"
+          exit 1

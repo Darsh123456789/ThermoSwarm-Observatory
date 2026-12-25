@@ -25,8 +25,8 @@ import numpy as np
 import pandas as pd
 
 Z90 = 1.6448536
-KP_STORM = 4.67                      # Kp 5- in decimal form (5 - 1/3)
-CLASSES = [(4.67, 5.67, "G1"), (5.67, 6.67, "G2"), (6.67, 7.67, "G3"), (7.67, 8.67, "G4"), (8.67, 9.01, "G5")]
+KP_STORM = 14 / 3 - 0.005            # Kp 5- (5 - 1/3); GFZ writes thirds as 4.667, NOAA as 4.67
+CLASSES = [(KP_STORM + k, KP_STORM + k + 1, f"G{k + 1}") for k in range(5)]
 ALT_BANDS = [(150, 350), (350, 450), (450, 550), (550, 700), (700, 1000), (1000, 2000)]
 LEAD_BINS = [(0, 1), (1, 2), (2, 3), (3, 5), (5, 8)]          # days of propagation across the storm
 
@@ -49,7 +49,7 @@ def lead_bin(days):
     for k, (lo, hi) in enumerate(LEAD_BINS):
         if lo <= days < hi:
             return k
-    return -1
+    return len(LEAD_BINS) - 1 if days >= LEAD_BINS[-1][1] else -1      # older sets: the last calibrated factor
 
 
 def storms(kp, threshold=KP_STORM, merge_h=24):

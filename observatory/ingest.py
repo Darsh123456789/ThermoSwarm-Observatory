@@ -119,10 +119,26 @@ def update_cache(new, keep_days=45):
     return e
 
 
+def with_history(new, path, keep_days=400):
+    """GFZ's nowcast file holds about 30 days: put the stored older rows in front of it."""
+    if path.exists():
+        old = pd.read_csv(path, index_col=0, parse_dates=True)
+        new = pd.concat([old[old.index < new.index[0]], new])
+    return new[new.index > new.index[-1] - pd.Timedelta(days=keep_days)]
+
+
 def fetch_drivers():
     r = requests.get(GFZ_NOWCAST, headers=UA, timeout=120)
     r.raise_for_status()
     three, daily = parse_gfz(r.text)
+    three = with_history(three, C.STORE / "drivers_3h.csv")
+    daily = with_history(daily, C.STORE / "drivers_daily.csv")
+    omni = C.STORE / "drivers" / "omni_hourly.parquet"
+    if len(daily) < 81 and omni.exists():                                 # first run: older F10.7 from OMNI
+        f = pd.read_parquet(omni, columns=["t", "F107"]).set_index("t").F107.resample("1D").first().dropna()
+        daily = pd.concat([pd.DataFrame(dict(f107=f[f.index < daily.index[0]].iloc[-120:])), daily])
+        daily["Ap"] = daily.Ap.fillna(daily.Ap.median())
+    daily["f107a"] = daily.f107.rolling(81, min_periods=27).mean()        # 81 days, not the 30 of the file
     kp_fc = None
     try:
         s = requests.get(SWPC_3DAY, headers=UA, timeout=60)

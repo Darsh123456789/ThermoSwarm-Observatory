@@ -25,7 +25,7 @@ from . import config as C
 
 D_SCREEN_KM = 5.0
 DT_S = 20.0
-V_MAX = 15.6                 # km/s, maximum LEO relative speed
+V_MAX = 19.0                 # km/s: 11.1 (escape speed at perigee) + 7.9 (circular), head-on
 MAX_ALT_KM = 2000.0          # LEO screening
 MIN_VREL = 0.01              # km/s; slower pairs are co-located (docked / formation)
 
@@ -260,7 +260,8 @@ def screen(cat, start, hours=72.0, dt_s=DT_S, d_km=D_SCREEN_KM, chunk=120, progr
     order = np.lexsort((T, Bb, A))
     A, Bb, T = A[order], Bb[order], T[order]
     first = np.ones(len(A), bool)
-    first[1:] = ~((A[1:] == A[:-1]) & (Bb[1:] == Bb[:-1]) & (T[1:] - T[:-1] < 30.0))
+    first[1:] = ~((A[1:] == A[:-1]) & (Bb[1:] == Bb[:-1]) & (T[1:] - T[:-1] < 30.0)
+                   & (T[1:] // 300 == T[:-1] // 300))       # slow pairs: runs of candidates can span whole orbits
     cand = list(zip(A[first], Bb[first], T[first]))
     if n_jobs > 1 and len(cand) > 2000:
         parts = [cand[k::n_jobs * 4] for k in range(n_jobs * 4)]

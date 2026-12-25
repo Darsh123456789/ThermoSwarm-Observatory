@@ -25,8 +25,16 @@ def simulate(
     rate_20km: float = 4.0,
     effect_km: float = 2.0,
     alt=(330.0, 570.0),
+    tracking: bool = False,
+    miss_sigma_km: float = 0.0,
+    effect_hours: int = 72,
 ):
     """Return (elements, approaches).
+
+    tracking=False: independent errors of noise_m in every element set.
+    tracking=True: errors as fitted element sets have them, see _tracking_fit.
+    effect_hours: the same total change in altitude, delivered in this many hours.
+    miss_sigma_km: error per axis of the listed miss vector; the effect follows the true miss.
 
     Decay follows an exponential atmosphere with day-to-day density changes, a fixed
     drag factor per object and 5% daily scatter. `effect` is added to the normalised
@@ -35,26 +43,29 @@ def simulate(
     """
     rng = np.random.default_rng(seed)
     steps = 24
-    n_t = days * steps + 1
+    lead = 5 if tracking else 0  # days of tracking before the first element set
+    n_t = (days + lead) * steps + 1
     h0 = rng.uniform(*alt, n_obj)
     drag = np.exp(rng.normal(0, 0.4, n_obj))
-    density = np.exp(np.cumsum(rng.normal(0, 0.1, days)))
-    scatter = 1 + 0.05 * rng.standard_normal((n_obj, days))
+    density = np.exp(np.cumsum(rng.normal(0, 0.1, days + lead)))
+    scatter = 1 + 0.05 * rng.standard_normal((n_obj, days + lead))
 
-    n_app = rng.poisson(n_obj * days * rate_20km / 2)
+    # true misses out to `reach`, so that errors can also move approaches into the 20 km list
+    reach = 20 + 5 * miss_sigma_km
+    n_app = rng.poisson(n_obj * (days + lead) * rate_20km / 2 * (reach / 20) ** 2)
     i = rng.integers(0, n_obj, n_app)
     j = (i + rng.integers(1, n_obj, n_app)) % n_obj
-    tca = rng.uniform(0, days, n_app)
-    miss = 20 * np.sqrt(rng.random(n_app))
+    tca = rng.uniform(0, days + lead, n_app)
+    miss = reach * np.sqrt(rng.random(n_app))
     speed = rng.uniform(1, 15, n_app)
 
     boost = np.zeros((n_obj, n_t + 1))
     close = miss <= effect_km
     for o in (i[close], j[close]):
         start = np.minimum(np.ceil(tca[close] * steps).astype(int), n_t)
-        stop = np.minimum(start + 3 * steps, n_t)
-        np.add.at(boost, (o, start), effect)
-        np.add.at(boost, (o, stop), -effect)
+        stop = np.minimum(start + effect_hours, n_t)
+        np.add.at(boost, (o, start), effect * 72 / effect_hours)
+        np.add.at(boost, (o, stop), -effect * 72 / effect_hours)
     boost = np.cumsum(boost, axis=1)
 
     h = np.empty((n_obj, n_t))
@@ -68,11 +79,21 @@ def simulate(
 
     n_sets = int(days * sets_per_day)
     slots = (np.arange(n_sets) + rng.random((n_obj, n_sets))) / sets_per_day
-    pos = slots * steps
-    lo = np.minimum(pos.astype(int), n_t - 2)
     row = np.arange(n_obj)[:, None]
-    true_h = h[row, lo] + (pos - lo) * (h[row, lo + 1] - h[row, lo])
-    a = true_h + wake.RE_EQ + rng.normal(0, noise_m / 1000, true_h.shape)
+
+    def altitude(t):
+        pos = (t + lead) * steps
+        lo = np.minimum(pos.astype(int), n_t - 2)
+        return h[row, lo] + (pos - lo) * (h[row, lo + 1] - h[row, lo])
+
+    if tracking:
+        again = rng.random(slots.shape) < 0.15  # some sets are re-issued within hours
+        again[:, 0] = False
+        earlier = np.roll(slots, 1, axis=1) + rng.uniform(0.02, 0.1, slots.shape)
+        slots = np.sort(np.where(again, earlier, slots), axis=1)
+        a = _tracking_fit(slots, altitude, days, noise_m, rng) + wake.RE_EQ
+    else:
+        a = altitude(slots) + wake.RE_EQ + rng.normal(0, noise_m / 1000, slots.shape)
 
     norad = 10000 + np.arange(n_obj)
     elements = pd.DataFrame(
@@ -83,16 +104,47 @@ def simulate(
             "ecc": 0.001,
         }
     )
+    listed = np.hypot(*(np.array([miss, 0 * miss]) + miss_sigma_km * rng.standard_normal((2, n_app))))
     approaches = pd.DataFrame(
         {
             "norad_i": norad[np.minimum(i, j)],
             "norad_j": norad[np.maximum(i, j)],
-            "tca": wake.T0 + pd.to_timedelta(DAY0 + tca, unit="D"),
-            "miss_km": miss,
+            "tca": wake.T0 + pd.to_timedelta(DAY0 - lead + tca, unit="D"),
+            "miss_km": listed,
             "rel_speed_kms": speed,
         }
     )
-    return elements, approaches
+    return elements, approaches[listed < 20].reset_index(drop=True)
+
+
+def _tracking_fit(epochs, altitude, days, noise_m, rng) -> np.ndarray:
+    """Altitude (km) at each epoch as a fit to tracking data would give it.
+
+    Every element set is the end point of a straight-line fit to the radar passes (6 a day) of
+    the 2-5 days before its epoch, so consecutive sets share most of their data and a real change
+    is smeared. Added to that is a slowly varying error (exponential memory of 2-5 days), as from
+    drag that the fit gets wrong. The two parts have SDs of about 0.6 and 0.8 of noise_m.
+    """
+    n_obj, n_sets = epochs.shape
+    memory = rng.uniform(2, 5, (n_obj, 1))
+    passes = np.sort(rng.uniform(-5, days, (n_obj, 6 * (days + 5))), axis=1)
+    seen = altitude(passes) + rng.normal(0, 1.4 * noise_m / 1000, passes.shape)
+    fit = np.empty_like(epochs)
+    slow = np.empty_like(epochs)
+    slow[:, 0] = rng.standard_normal(n_obj)
+    for k in range(n_sets):
+        age = epochs[:, k : k + 1] - passes
+        used = (age >= 0) & (age <= memory)
+        n = np.maximum(used.sum(axis=1), 1)
+        mean_age = (used * age).sum(axis=1) / n
+        mean_h = (used * seen).sum(axis=1) / n
+        d_age = used * (age - mean_age[:, None])
+        slope = (d_age * seen).sum(axis=1) / np.maximum((d_age * d_age).sum(axis=1), 1e-9)
+        fit[:, k] = mean_h - slope * mean_age
+        if k:
+            keep = np.exp(-(epochs[:, k] - epochs[:, k - 1]) / memory[:, 0])
+            slow[:, k] = keep * slow[:, k - 1] + np.sqrt(1 - keep**2) * rng.standard_normal(n_obj)
+    return fit + 0.8 * noise_m / 1000 * slow
 
 
 def _checksum(line: str) -> str:

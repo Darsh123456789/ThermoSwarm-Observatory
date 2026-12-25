@@ -11,6 +11,7 @@ import pymsis
 from sgp4.api import Satrec
 from sgp4.propagation import gstime
 
+from . import config as C
 from .config import RE_KM, FLAT, OMEGA_E
 
 
@@ -40,7 +41,7 @@ def drag_integrals(l1, l2, jd1, jd2, drivers, nsamp=96):
     f107, f107a, aps = drivers(unix)
     dates = (unix * 1e6).astype("int64").astype("datetime64[us]")
     rho = pymsis.calculate(dates, lon, np.degrees(lat), alt, f107s=f107, f107as=f107a,
-                           aps=aps, version=2.1)[:, 0]
+                           aps=aps, version=2.1, geomagnetic_activity=C.MSIS_AP_MODE)[:, 0]
     n = s.no_kozai / 60.0                                   # rad/s
     g = 1.5 * n * rho * np.linalg.norm(vrel, axis=1) ** 2 / np.linalg.norm(v, axis=1)
     T = (jd2 - jd1) * 86400

@@ -18,6 +18,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from observatory import config as C                                        # noqa: E402
 from observatory.drivers import parse_gfz                                # noqa: E402
 
 GFZ_ALL = "https://kp.gfz.de/app/files/Kp_ap_Ap_SN_F107_since_1932.txt"
@@ -80,7 +81,7 @@ def add_drivers(df, three, daily):
     day = df.t.dt.floor("D")
     prev = day - pd.Timedelta("1D")
     df["f107"] = d.f107.reindex(prev).to_numpy()
-    f107c = d.f107.rolling(81, center=True, min_periods=27).mean()       # MSIS convention: centred 81-day mean
+    f107c = d.f107.rolling(81, min_periods=27).mean()       # trailing, as in operation (drivers.parse_gfz)
     df["f107a"] = f107c.reindex(day).to_numpy()
     kp = three.kp
     df["kp"] = kp.reindex(df.t.dt.floor("3h")).to_numpy()
@@ -105,7 +106,8 @@ def add_msis(df, three):
     for a in range(0, len(sub), 200_000):
         s = sub.iloc[a:a + 200_000]
         out = pymsis.calculate(s.t.to_numpy().astype("datetime64[us]"), s.lon.to_numpy(), s.lat_gd.to_numpy(), s.alt_km.to_numpy(),
-                               f107s=s.f107.to_numpy(), f107as=s.f107a.to_numpy(), aps=aps[ok][a:a + 200_000], version=2.1)
+                               f107s=s.f107.to_numpy(), f107as=s.f107a.to_numpy(), aps=aps[ok][a:a + 200_000], version=2.1,
+                               geomagnetic_activity=C.MSIS_AP_MODE)
         rho[np.where(ok)[0][a:a + 200_000]] = out[:, 0]
     df["rho_msis"] = rho
     return df

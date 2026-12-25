@@ -14,7 +14,7 @@ URL = "https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_{y}.dat"
 COLS = {0: "year", 1: "doy", 2: "hour", 8: "B", 15: "By_gsm", 16: "Bz_gsm", 22: "T", 23: "N", 24: "V",
         28: "Pdyn", 38: "kp10", 40: "Dst", 50: "F107"}
 FILL = {"B": 999.9, "By_gsm": 999.9, "Bz_gsm": 999.9, "T": 9999999.0, "N": 999.9, "V": 9999.0, "Pdyn": 99.99,
-        "Dst": 99999, "F107": 999.9}
+        "kp10": 99, "Dst": 99999, "F107": 999.9}
 
 
 def main():

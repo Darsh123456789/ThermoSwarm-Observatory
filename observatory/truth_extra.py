@@ -1,4 +1,4 @@
-"""Extra orbit-truth sources: precise orbits of altimetry and Sentinel-2 satellites.
+"""Extra orbit-truth sources: precise orbits of altimetry and Sentinel satellites.
 
 Every loader returns a DataFrame with columns ``t, x, y, z``:
 
@@ -11,8 +11,8 @@ CDDIS   CNES/SSALTO POE orbits (SP3, ``.Z``) archived by the International DORIS
         Service. Files are found through NASA's public CMR search; downloading
         needs an Earthdata login (EARTHDATA_TOKEN, or EARTHDATA_USER and
         EARTHDATA_PASS).
-CDSE    Copernicus POD Service AUX_POEORB files (EOF XML) for Sentinel-2/3 and
-        the CNES POE package for Sentinel-6. Searching is public; downloading
+CDSE    Copernicus POD Service AUX_POEORB files (EOF XML) for Sentinel-1/2/3 and
+        the CNES POE package (a tar holding one EOF file) for Sentinel-6. Searching is public; downloading
         needs CDSE_USER and CDSE_PASS.
 
 Credentials are read from environment variables only (``.netrc`` is ignored).
@@ -59,6 +59,7 @@ __all__ = [
     "UNAVAILABLE_TRUTH_SATS",
     "AuthError",
     "DownloadError",
+    "NotFoundError",
     "Sp3Data",
     "Sp3FormatError",
     "TimeSystemError",
@@ -108,6 +109,11 @@ EXTRA_TRUTH_SATS: dict[int, tuple[str, str, str]] = {
     46469: ("HY-2C", "CDDIS", "ssa/h2c"),
     48621: ("HY-2D", "CDDIS", "ssa/h2d"),
     69737: ("HY-2E", "CDDIS", "ssa/h2e"),
+    100690: ("Sentinel-3C", "CDDIS", "ssa/s3c"),  # commissioning: one arc by 2026-12-22
+    39634: ("Sentinel-1A", "CDSE", "S1A_OPER_AUX_POEORB"),
+    62261: ("Sentinel-1C", "CDSE", "S1C_OPER_AUX_POEORB"),
+    66315: ("Sentinel-1D", "CDSE", "S1D_OPER_AUX_POEORB"),  # from 2026-01-09
+    40697: ("Sentinel-2A", "CDSE", "S2A_OPER_AUX_POEORB"),  # until 2025-01-22
     42063: ("Sentinel-2B", "CDSE", "S2B_OPER_AUX_POEORB"),
     60989: ("Sentinel-2C", "CDSE", "S2C_OPER_AUX_POEORB"),
 }
@@ -118,6 +124,11 @@ _FALLBACK_SOURCES: dict[int, tuple[str, str]] = {
     43437: ("CDSE", "S3B_OPER_AUX_POEORB"),
     46984: ("CDSE", "S6A_AX____POE__AX"),
     66514: ("CDSE", "S6B_AX____POE__AX"),
+}
+
+#: Reprocessed files published under another name: {product: (other prefix, last day)}.
+_REPROCESSED: dict[str, tuple[str, str]] = {
+    "S3A_OPER_AUX_POEORB": ("S3A_REP1_AUX_POEORB", "2016-04-02"),
 }
 
 #: Satellites asked for but without a public precise-orbit product.
@@ -159,6 +170,10 @@ class TimeSystemError(Sp3FormatError):
 
 class DownloadError(TruthError):
     """A product could not be found or downloaded."""
+
+
+class NotFoundError(DownloadError):
+    """The server does not have the file (HTTP 404 or 410)."""
 
 
 class AuthError(DownloadError):
@@ -482,14 +497,21 @@ def parse_sp3(source, *, default_time_system: str | None = None) -> Sp3Data:
 # --------------------------------------------------------------------------
 
 
+def _is_nominal(quality: str) -> bool:
+    """True for a good state vector: "NOMINAL" (Copernicus) or "3_ADJUST_NOMI" (CNES)."""
+    return quality == "NOMINAL" or quality.endswith("_NOMI")
+
+
 def parse_eof(source, *, drop_degraded: bool = True) -> pd.DataFrame:
-    """Parse a Copernicus POD orbit file (EOF XML) into ``t, x, y, z``.
+    """Parse a Copernicus or CNES orbit file (EOF XML) into ``t, x, y, z``.
 
     Only Earth-fixed state vectors in metres are accepted. State vectors whose
-    Quality is not NOMINAL are dropped unless ``drop_degraded`` is False.
+    Quality is not nominal are dropped unless ``drop_degraded`` is False. A file with
+    nothing left because its flags are unknown raises, so that a new flag cannot
+    pass for "no data".
     """
     rows: list[tuple] = []
-    n_degraded = 0
+    dropped: dict[str, int] = {}
     try:
         for _, element in ET.iterparse(io.BytesIO(decompress(_read_bytes(source)))):
             tag = element.tag.rpartition("}")[2]
@@ -499,9 +521,9 @@ def parse_eof(source, *, drop_degraded: bool = True) -> pd.DataFrame:
                 continue
             values = {child.tag.rpartition("}")[2]: child for child in element}
             quality = (values["Quality"].text or "").strip() if "Quality" in values else "NOMINAL"
-            if quality != "NOMINAL":
-                n_degraded += 1
-            if quality == "NOMINAL" or not drop_degraded:
+            if drop_degraded and not _is_nominal(quality):
+                dropped[quality] = dropped.get(quality, 0) + 1
+            else:
                 if any(values[axis].get("unit", "m") != "m" for axis in "XYZ"):
                     raise TruthError("EOF positions are not in metres")
                 stamp = values["UTC"].text.strip().removeprefix("UTC=")
@@ -509,8 +531,10 @@ def parse_eof(source, *, drop_degraded: bool = True) -> pd.DataFrame:
             element.clear()
     except (ET.ParseError, KeyError) as exc:
         raise TruthError(f"bad EOF orbit file: {exc!r}") from exc
-    if n_degraded:
-        log.warning("EOF file has %d state vectors that are not NOMINAL", n_degraded)
+    if dropped:
+        log.warning("EOF file: dropped state vectors by Quality flag: %s", dropped)
+        if not rows and not all(flag.startswith("DEGRADED") for flag in dropped):
+            raise TruthError(f"EOF file has only unknown Quality flags: {sorted(dropped)}")
     frame = pd.DataFrame(rows, columns=_TRUTH_COLUMNS)
     return _clean(
         frame.assign(t=np.array(frame["t"].tolist(), dtype="datetime64[ns]")).astype(
@@ -602,6 +626,8 @@ def _request(session: requests.Session, method: str, url: str, **kwargs) -> requ
             if response.ok:
                 return response
             problem = f"HTTP {response.status_code}"
+            if response.status_code in (404, 410):
+                raise NotFoundError(f"{where}: {problem} for {urlsplit(url).path}")
             if response.status_code not in RETRY_STATUS:
                 raise DownloadError(f"{where}: {problem}")
         if attempt + 1 < MAX_ATTEMPTS:
@@ -643,7 +669,10 @@ def _orbit_members(data: bytes, depth: int = 0) -> list[tuple[str, bytes]]:
     data = decompress(data)
     if re.match(rb"#[a-dA-D][PV]", data):
         return [("SP3", data)]
-    if b"<Earth_Explorer_File" in data[:4096] and b"<List_of_OSVs" in data:
+    # The file must start with markup: an uncompressed tar (Sentinel-6) also shows the XML
+    # of its first member within the first few hundred bytes.
+    xml_start = data[:3] in (b"\xef\xbb\xbf", b"<?x", b"<Ea")
+    if xml_start and b"<Earth_Explorer_File" in data[:4096] and b"<List_of_OSVs" in data:
         return [("EOF", data)]
     if depth >= 3:
         return []
@@ -651,7 +680,7 @@ def _orbit_members(data: bytes, depth: int = 0) -> list[tuple[str, bytes]]:
     if data[:4] == b"PK\x03\x04":
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             inner = [archive.read(i) for i in archive.infolist() if not i.is_dir()]
-    elif data[257:262] == b"ustar":
+    elif tarfile.is_tarfile(io.BytesIO(data)):
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as archive:
             inner = [archive.extractfile(m).read() for m in archive if m.isfile()]
     return [found for blob in inner for found in _orbit_members(blob, depth + 1)]
@@ -757,7 +786,9 @@ def _find_cddis(product: str, start: pd.Timestamp, end: pd.Timestamp) -> list[tu
         if len(entries) < params["page_size"]:
             break
         page += 1
-    return sorted((version, url) for (version, _), (_, url) in newest.items())
+    # CMR goes on listing a superseded version of an arc after CDDIS has removed the file.
+    best = {arc: max(v for v, a in newest if a == arc) for _, arc in newest}
+    return sorted((v, url) for (v, arc), (_, url) in newest.items() if v == best[arc])
 
 
 def _cddis_sessions() -> list[_Session]:
@@ -791,15 +822,22 @@ def _download_cddis(url: str, sessions: list[_Session]) -> bytes:
 
 def _load_cddis(product, norad, start, end) -> pd.DataFrame:
     sessions = _cddis_sessions()
-    arcs = []
+    arcs, missing = [], None
     for version, url in _find_cddis(product, start, end):
         name = url.rpartition("/")[2]
-        orbit = _cached_orbit(
-            f"cddis/{product}/{name}",
-            _SP3_IDS.get(norad),
-            lambda url=url: _download_cddis(url, sessions),
-        )
+        try:
+            orbit = _cached_orbit(
+                f"cddis/{product}/{name}",
+                _SP3_IDS.get(norad),
+                lambda url=url: _download_cddis(url, sessions),
+            )
+        except NotFoundError as exc:
+            log.warning("listed by CMR but gone from CDDIS: %s", name)
+            missing = exc
+            continue
         arcs.append((version, orbit))
+    if missing and not arcs:
+        raise missing
     return _merge_arcs(arcs)
 
 
@@ -809,7 +847,19 @@ def _load_cddis(product, norad, start, end) -> pd.DataFrame:
 
 
 def _find_cdse(product: str, start: pd.Timestamp, end: pd.Timestamp) -> list[tuple[str, str]]:
-    """List (id, name) of matching products, newest issue per time span; no login."""
+    """List (id, name) of matching products, newest issue per time span; no login.
+
+    Early Sentinel-3A files exist only as ``S3A_REP1_AUX_POEORB...``; they are added
+    when the interval reaches back that far.
+    """
+    found = _search_cdse(product, start, end)
+    other, last_day = _REPROCESSED.get(product, ("", "1900-01-01"))
+    if start < pd.Timestamp(last_day):
+        found = _search_cdse(other, start, end) + found
+    return found
+
+
+def _search_cdse(product: str, start: pd.Timestamp, end: pd.Timestamp) -> list[tuple[str, str]]:
     params = {
         "$filter": (
             f"startswith(Name,'{product}') "
@@ -893,7 +943,7 @@ def _load_cdse(product, norad, start, end) -> pd.DataFrame:
             _SP3_IDS.get(norad),
             lambda pid=product_id: client.download(pid),
         )
-        arcs.append((0, orbit))
+        arcs.append((1 if "_REP" in name else 0, orbit))  # reprocessed orbits win
     return _merge_arcs(arcs)
 
 
@@ -920,10 +970,10 @@ def get_truth(norad: int, start_utc, end_utc) -> pd.DataFrame:
     start_utc, end_utc: anything pandas can read as a time; naive means UTC. Both
     ends are included.
 
-    Returns an empty frame if a source was searched and has no final orbit yet for
-    the interval (they usually appear 2 to 5 weeks late, sometimes more). Raises if the primary source
-    failed and no fallback supplied data. One call never mixes two sources, and
-    partial coverage is logged as a warning.
+    Returns an empty frame only if every source was searched and none has a final orbit
+    for the interval (they usually appear 2 to 5 weeks late, sometimes more). Raises if
+    no source supplied data and at least one of them failed. One call never mixes two
+    sources, and partial coverage is logged as a warning.
     """
     start, end = _utc_timestamp(start_utc), _utc_timestamp(end_utc)
     if end <= start:
@@ -966,7 +1016,7 @@ def get_truth(norad: int, start_utc, end_utc) -> pd.DataFrame:
             log.warning("%s: %s covers only %s to %s", name, source, first, last)
         return orbit
 
-    if errors and errors[0][0] == sources[0][0]:
+    if errors:
         detail = "; ".join(f"{source}: {exc}" for source, exc in errors)
         kind = AuthError if all(isinstance(e, AuthError) for _, e in errors) else DownloadError
         raise kind(f"{name} ({norad}): {detail}") from errors[0][1]

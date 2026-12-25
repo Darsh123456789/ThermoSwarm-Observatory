@@ -3,7 +3,6 @@
 Everything here is causal: F10.7A is a trailing 81-day mean (the paper used a centred
 mean, which is not available in real time).
 """
-import re
 import numpy as np
 import pandas as pd
 
@@ -40,35 +39,36 @@ def parse_gfz(text):
     idx = pd.date_range(d.index[0], periods=len(kp), freq="3h")
     three = pd.DataFrame({"kp": kp, "ap": ap}, index=idx).dropna()
     daily = pd.DataFrame({"Ap": d.Ap, "f107": d.f107.where(d.f107 > 0)})
-    daily["f107"] = daily.f107.ffill()                                    # past values only (causal)
+    daily["f107"] = without_flares(daily.f107)                            # gaps and flares: the last good value
     daily["f107a"] = daily.f107.rolling(81, min_periods=27).mean()          # trailing (causal)
     daily["Ap"] = daily.Ap.fillna(three.ap.resample("1D").mean())
     return three, daily.dropna(subset=["f107"])
 
 
+def without_flares(f107, jump=1.4, max_days=2):
+    """F10.7 without days measured during a solar flare (938.6 on 2011-03-07 between 127 and 167), which
+    NRLMSIS cannot digest. A value more than `jump` times the last good one is replaced by that one, so only
+    the past is used and the live forecast behaves like the validation. If the Sun stays that bright, the
+    new level is accepted after max_days."""
+    out, good, held = [], np.nan, 0
+    for v in np.asarray(f107, float):
+        if np.isfinite(v) and np.isfinite(good) and v > jump * good and held < max_days:
+            held += 1
+            out.append(good)
+            continue
+        if np.isfinite(v):
+            good, held = v, 0
+        out.append(good)
+    return pd.Series(out, index=f107.index, name=f107.name)
+
+
 def parse_swpc_3day(text, issued=None):
     """Parse NOAA SWPC '3-day forecast' -> 3-hourly predicted Kp as a Series (UTC index)."""
-    lines = text.splitlines()
-    k = next(i for i, l in enumerate(lines) if "Kp index breakdown" in l)
-    hdr = lines[k + 2]
-    m = re.search(r"Kp index breakdown\s+(\w{3})\s*(\d{1,2})-(\w{3})\s*(\d{1,2})\s+(\d{4})", lines[k])
-    year = int(m.group(5))
-    days = re.findall(r"([A-Z][a-z]{2})\s+(\d{1,2})", hdr)
-    starts = [pd.Timestamp(f"{year}-{mon}-{int(day):02d}") for mon, day in days]
-    # handle Dec -> Jan rollover
-    for i in range(1, len(starts)):
-        if starts[i] < starts[i - 1]:
-            starts[i] = starts[i] + pd.DateOffset(years=1)
-    out = {}
-    for line in lines[k + 3:k + 11]:
-        mm = re.match(r"\s*(\d{2})-(\d{2})UT\s+(.*)", line)
-        if not mm:
-            continue
-        h0 = int(mm.group(1))
-        vals = re.findall(r"(\d+(?:\.\d+)?)(?:\s*\(G\d\))?", mm.group(3))
-        for s, v in zip(starts, vals):
-            out[s + pd.Timedelta(hours=h0)] = float(v)
-    return pd.Series(out).sort_index()
+    from .swpc import parse                    # one parser: the year belongs to the table's last day
+    rows = parse(text, issued)
+    if not rows:
+        raise ValueError("no Kp table in the NOAA 3-day forecast")
+    return pd.Series({r["valid"]: r["kp_pred"] for r in rows}).sort_index()
 
 
 class Drivers:
@@ -80,6 +80,9 @@ class Drivers:
 
     def __init__(self, three, daily):
         self.three, self.daily = three.sort_index(), daily.sort_index()
+        full = pd.date_range(self.three.index[0], self.three.index[-1], freq="3h")
+        if len(full) != len(self.three):       # __call__ indexes by position: a missing row would shift all later ones
+            self.three = self.three.reindex(full).ffill()
         self.t0 = self.three.index[0].value / 1e9
         self.ap3 = self.three.ap.to_numpy(float)
         self.d0 = self.daily.index[0].value / 1e9

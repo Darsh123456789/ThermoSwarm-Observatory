@@ -183,3 +183,49 @@ essentially no power against the predicted effect**; its value is the upper boun
 
 Any change after this version is listed here with its date and reason, and whether
 real data had been seen.
+
+All amendments below are dated **2026-12-22**. **No real element set or approach had been
+analysed.** They rest on synthetic data and on public geomagnetic records (Kp) only. Where
+they differ from sections 1-11, the amendments apply.
+
+**Amendment 1. The precision-weighted mean is the primary estimate (sections 6-8).**
+`Delta` is now the mean of `D` weighted by 1 / (median absolute deviation)^2 of the control
+values in the case's 25 km altitude band. A band with fewer than 60 control values takes the
+weight of the nearest band that has them. The weights never use case values. The plain mean
+becomes a diagnostic. The single-control tests, the dose-response tests and the placebo test use
+the same weights.
+Reason: noisy high-altitude objects dominated the plain mean. The weighted mean answers a
+slightly different question: it leans towards lower altitudes, where decay is measured best.
+
+**Amendment 2. Miss-distance errors (sections 5, 10 and 11).**
+Listed misses carry TLE position errors of about 1 km, so some cases were not truly within
+`D_treat`. For each case the script computes the chance that the true miss was within `D_treat`,
+given a Gaussian error of 1 km per axis across the line of approach and true offsets that are
+equally likely everywhere. The weighted mean of these chances is the share of the effect that
+survives. True close approaches that were listed as farther away occur equally around cases and
+controls, so they add noise but no bias. The estimate, its interval and the MDE are reported
+uncorrected and divided by this share. The MDE is also given for errors of 0.5, 1 and 2 km and
+for the repository's two TLE error models, `store/storm/standard_errmodel.json` (whole
+catalogue, manoeuvring satellites included) and `store/errmodel.json` (an earlier sample). They
+disagree widely, so 1 km stays the headline. The p-value does not depend on the correction.
+
+**Amendment 3. Inference and MDE under realistic TLE errors (sections 7 and 10).**
+Synthetic element sets now have errors correlated over 2-5 days and share tracking data.
+- *Test.* Objects in the same altitude band and the same 3 days share some noise, which flipping
+  signs object by object ignores. The null draws and the bootstrap interval are widened by the
+  ratio of the standard error with this shared noise to the one without it, never below 1.
+  Alpha stays 0.05.
+- *Standard error.* It comes from leaving out one object at a time, plus the shared noise.
+- *MDE.* It allows for the scatter that an effect itself adds. For many objects it reduces to
+  the formula of section 10. It is also divided by 0.90, the share of a lasting rate change that
+  survives fitting an element set to several days of tracking, measured on synthetic data.
+
+**Amendment 4. Data (section 2).**
+- *Window:* 2026-11-11 to 2026-12-10, the 30 consecutive days within the last year with the
+  fewest disturbed 3-hour slots (ap > 15) in the committed Kp records. It is not entirely quiet:
+  94% of the slots are quiet and the highest ap is 40. No fully quiet 30-day window exists in
+  that year.
+- *Objects:* up to 3,000 debris and rocket bodies at 300-600 km mean altitude, eccentricity at
+  most 0.01, drawn at random (fixed seed) if there are more. Payloads are left out because
+  whether they manoeuvre is unknown. Approaches to objects outside the sample, such as active
+  satellites, are not listed. As in amendment 2, they occur equally around cases and controls.

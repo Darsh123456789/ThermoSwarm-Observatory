@@ -67,6 +67,24 @@ def tudelft():
     return out
 
 
+def sources():
+    """ESA copies of the TU Delft densities: one day per satellite, native cadence."""
+    from observatory import density_sources as ds
+    out = {}
+    for sat, day in (("goce", "2010-08-10"), ("champ", "2010-08-10"), ("grace_a", "2005-05-15"), ("grace_b", "2005-05-15"),
+                     ("grace_fo", "2024-05-01"), ("swarm_a", "2024-05-01"), ("swarm_b", "2024-05-01"), ("swarm_c", "2024-05-01")):
+        a = pd.Timestamp(day)
+        for source in (("vires", "esa") if sat in ds.HAPI_DATASETS else ("esa",)):
+            try:
+                d = ds.load(sat, a, a + pd.Timedelta("1D"), "/tmp/density_sources", source=source, freq=None)
+                out[f"{sat} {source}"] = dict(n=len(d), first=str(d.t.min()), alt_km=[float(d.alt_km.min()), float(d.alt_km.max())],
+                                              rho_median=float(d.rho.median()))
+            except Exception as ex:                                      # noqa: BLE001
+                out[f"{sat} {source}"] = f"{type(ex).__name__}: {str(ex)[:300]}"
+            print(sat, source, out[f"{sat} {source}"], flush=True)
+    return out
+
+
 def truth():
     from observatory import truth_extra as te
     out = {}
@@ -95,9 +113,13 @@ def cddis():
             a = pd.Timestamp(day)
             try:
                 d = te.get_truth(norad, a, a + pd.Timedelta("1D"))
-                r = np.linalg.norm(d[["x", "y", "z"]].to_numpy(float), axis=1) / 1e3 if len(d) else np.array([np.nan])
+                if d.empty:
+                    rec[day] = dict(n=0)
+                    continue
+                r = np.linalg.norm(d[["x", "y", "z"]].to_numpy(float), axis=1) / 1e3
                 rec[day] = dict(n=len(d), alt_km=[round(float(r.min()) - 6371), round(float(r.max()) - 6371)],
-                                step_s=float(pd.Series(d.t).diff().dt.total_seconds().median()) if len(d) > 1 else None)
+                                step_s=float(pd.Series(d.t).diff().dt.total_seconds().median()) if len(d) > 1 else None,
+                                first=str(d.t.iloc[0]), last=str(d.t.iloc[-1]))
             except Exception as ex:                                      # noqa: BLE001
                 rec[day] = f"{type(ex).__name__}: {str(ex)[:220]}"
         out[f"{spec[0]} ({norad})"] = rec
@@ -107,7 +129,7 @@ def cddis():
 
 def main():
     res = json.loads(OUT.read_text()) if OUT.exists() else {}
-    for f in [g for g in (jsc, tudelft, truth, cddis) if len(sys.argv) < 2 or g.__name__ in sys.argv[1:]]:
+    for f in [g for g in (jsc, tudelft, sources, truth, cddis) if len(sys.argv) < 2 or g.__name__ in sys.argv[1:]]:
         t = time.time()
         try:
             res[f.__name__] = f()

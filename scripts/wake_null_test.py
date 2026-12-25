@@ -14,6 +14,7 @@ import argparse
 import hashlib
 import json
 import math
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -23,6 +24,10 @@ import pandas as pd
 from scipy.spatial import cKDTree
 from scipy.stats import norm, rankdata, trim_mean
 from sgp4.api import Satrec, SatrecArray
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from observatory.errmodel import ErrorModel  # noqa: E402
 
 # WGS-72, as used by SGP4 to interpret TLEs
 MU = 398600.8  # km^3/s^2
@@ -63,6 +68,11 @@ class Config:
     draws: int = 10_000
     seed: int = 20261221
     predicted_dv_m_s: float = 1e-12
+    miss_sigma_km: float = 1.0  # relative position error per axis across the line of approach
+    miss_sigma_checks_km: tuple[float, ...] = (0.5, 1.0, 2.0)
+    miss_draws: int = 400
+    min_band_controls: int = 60  # fewer than this: the band takes its neighbour's weight
+    fit_response: float = 0.90  # share of an effect left after TLE fitting (wake_power_study.py)
 
 
 # --------------------------------------------------------------------- elements
@@ -416,12 +426,17 @@ def matched_sets(tr: Tracks, units: pd.DataFrame, dist: float, cfg: Config, rng)
         flagged / max(flagged + good_self.sum() + good_alt.sum(), 1)
     )
 
-    # precision weights from control scatter per altitude band (diagnostic only)
+    # precision weights of the primary test: control scatter per altitude band (amendment 1)
     pool = np.concatenate([self_d, alt_d], axis=1)
     band = np.floor(c["alt"].to_numpy() / cfg.band_km)
     scatter = pd.Series(pool.ravel()).groupby(np.repeat(band, pool.shape[1]))
-    mad = scatter.agg(lambda v: (v - v.median()).abs().median())
-    c["weight"] = 1 / np.maximum(pd.Series(band).map(mad).to_numpy(), 1e-9) ** 2
+    mad, size = scatter.agg(lambda v: (v - v.median()).abs().median()), scatter.count()
+    sure = mad[size >= cfg.min_band_controls]  # a band with few controls borrows its neighbour's
+    if len(sure):
+        nearest = np.abs(band[:, None] - sure.index.to_numpy()).argmin(axis=1)
+        c["weight"] = 1 / np.maximum(sure.to_numpy()[nearest], 1e-9) ** 2
+    else:
+        c["weight"] = 1.0
 
     keep = np.isfinite(self_d[:, 0]) & np.isfinite(alt_d[:, 0])
     info["cases_without_controls"] = int((~keep).sum())
@@ -443,14 +458,18 @@ def matched_sets(tr: Tracks, units: pd.DataFrame, dist: float, cfg: Config, rng)
 # -------------------------------------------------------------- statistics (7, 8)
 
 
-def sign_flip(sums: np.ndarray, draws: int, rng):
-    """Two-sided p-value and null draws for the total, flipping one sign per object."""
+def sign_flip(sums: np.ndarray, draws: int, rng, widen: float = 1.0):
+    """Two-sided p-value and null draws for the total, flipping one sign per object.
+
+    `widen` stretches the null draws for noise that different objects share (amendment 3).
+    """
     null = np.empty(draws)
     step = max(1, 4_000_000 // max(len(sums), 1))
     for s in range(0, draws, step):
         k = min(step, draws - s)
         signs = rng.integers(0, 2, (k, len(sums)), dtype=np.int8)
         null[s : s + k] = signs @ (2.0 * sums) - sums.sum()
+    null *= widen
     observed = abs(sums.sum())
     p = (1 + np.count_nonzero(np.abs(null) >= observed * (1 - 1e-12))) / (draws + 1)
     return float(p), null
@@ -467,39 +486,70 @@ def cluster_bootstrap(sums: np.ndarray, sizes: np.ndarray, draws: int, rng) -> n
     return out
 
 
-def mean_test(values, objects, cfg: Config, rng, weights=None) -> dict:
-    """Matched mean difference: permutation p, bootstrap CI, SE and the raw draws."""
+def cluster_se(values, weights, objects, blocks=None) -> float:
+    """Standard error of the weighted mean (amendment 3).
+
+    Leaves out one object at a time, which stays accurate when few objects carry much weight.
+    `blocks` adds noise shared by different objects in the same altitude band and days.
+    """
+    w = np.asarray(weights, dtype=float) / np.sum(weights)
+    mean = w @ values
+    _, code = np.unique(objects, return_inverse=True)
+    s, k = np.bincount(code, weights=w * values), np.bincount(code, weights=w)
+    g = len(s)
+    if g < 2:
+        return math.nan
+    left_out = (mean - s) / (1 - k)
+    variance = (g - 1) / g * np.sum((left_out - left_out.mean()) ** 2)
+    if blocks is not None:
+        resid = w * (values - mean)
+        _, block = np.unique(blocks, return_inverse=True)
+        cell = np.unique(np.stack([code, block]), axis=1, return_inverse=True)[1].ravel()
+        shared = np.sum(np.bincount(block, resid) ** 2) - np.sum(np.bincount(cell, resid) ** 2)
+        variance += max(shared, 0.0)
+    return math.sqrt(variance)
+
+
+def mean_test(values, objects, cfg: Config, rng, weights=None, blocks=None) -> dict:
+    """Matched mean difference: permutation p, bootstrap CI and standard error."""
     values, objects = np.asarray(values, dtype=float), np.asarray(objects)
     w = np.ones(len(values)) if weights is None else np.asarray(weights, dtype=float)
     keep = np.isfinite(values)
     if not keep.any():
         return {"estimate": math.nan, "p": math.nan, "n_cases": 0, "n_objects": 0}
     values, w = values[keep], w[keep]
+    se = alone = cluster_se(values, w, objects[keep])
+    if blocks is not None:
+        se = cluster_se(values, w, objects[keep], np.asarray(blocks)[keep])
+    widen = se / alone if alone > 0 else 1.0
     _, code = np.unique(objects[keep], return_inverse=True)
     sums, sizes = np.bincount(code, weights=w * values), np.bincount(code, weights=w)
-    p, null = sign_flip(sums, cfg.draws, rng)
+    estimate = sums.sum() / sizes.sum()
+    p, _ = sign_flip(sums, cfg.draws, rng, widen)
     boot = cluster_bootstrap(sums, sizes, cfg.draws, rng)
+    boot = estimate + widen * (boot - estimate)
     lo, hi = np.quantile(boot, [0.025, 0.975])
     return {
-        "estimate": float(sums.sum() / sizes.sum()),
+        "estimate": float(estimate),
         "p": p,
         "ci95": [float(lo), float(hi)],
-        "se": float(boot.std(ddof=1)),
+        "se": se,
+        "shared_noise_factor": widen,
         "n_cases": int(len(values)),
         "n_objects": int(len(sums)),
-        "_null": null / sizes.sum(),
-        "_boot": boot,
+        "effective_objects": float(sizes.sum() ** 2 / (sizes @ sizes)),
     }
 
 
-def dose_test(dose, values, objects, cfg: Config, rng) -> dict:
-    """Rank correlation of the contrast with a dose, tested by object-level sign flips."""
-    x = rankdata(dose) - (len(dose) + 1) / 2
-    y = rankdata(values) - (len(values) + 1) / 2
-    scale = math.sqrt((x @ x) * (y @ y))
+def dose_test(dose, values, objects, weights, cfg: Config, rng) -> dict:
+    """Weighted rank correlation of the contrast with a dose, tested by object-level sign flips."""
+    w = np.asarray(weights, dtype=float) / np.sum(weights)
+    x, y = rankdata(dose), rankdata(values)
+    x, y = x - w @ x, y - w @ y
+    scale = math.sqrt((w @ x**2) * (w @ y**2))
     _, code = np.unique(np.asarray(objects), return_inverse=True)
-    p, _ = sign_flip(np.bincount(code, weights=x * y), cfg.draws, rng)
-    return {"rho": float(x @ y / scale) if scale > 0 else 0.0, "p": p}
+    p, _ = sign_flip(np.bincount(code, weights=w * x * y), cfg.draws, rng)
+    return {"rho": float(w @ (x * y) / scale) if scale > 0 else 0.0, "p": p}
 
 
 def holm(p_values: dict[str, float]) -> dict[str, float]:
@@ -511,26 +561,155 @@ def holm(p_values: dict[str, float]) -> dict[str, float]:
     return out
 
 
-def detectable_effect(test: dict, cases: pd.DataFrame, cfg: Config) -> dict:
-    """MDE of plan section 10, in normalised units, da/dt and along-track velocity."""
-    mde = (norm.ppf(1 - cfg.alpha / 2) + norm.ppf(cfg.power)) * test["se"]
-    critical = np.quantile(np.abs(test["_null"]), 1 - cfg.alpha)
-    shifted = test["_boot"] - test["estimate"] + mde
-    bg, after = cases["bg"].to_numpy(), cases["after_d"].to_numpy()
-    dilution = float(np.mean(1 - cases["lag_d"].to_numpy() / after))
-    rate = float(bg.mean())
-    # da accumulated over the window (m) times n/2 gives the velocity change (m/s)
-    dv_per_unit = float(np.mean(0.5 * cases["n_rad_s"].to_numpy() * bg * after))
+def true_exposure_share(miss, sigma_h, sigma_v, dist, draws, rng) -> np.ndarray:
+    """P(true miss <= dist | listed miss), for each approach (amendment 2).
+
+    The error is Gaussian in the plane across the line of approach. Before the listed miss is
+    known, every true offset is equally likely, as for objects crossing at random.
+    """
+    miss = np.asarray(miss, dtype=float)[:, None]
+    angle = rng.uniform(0, 2 * np.pi, (len(miss), draws))
+    x = miss * np.cos(angle) + np.reshape(sigma_h, (-1, 1)) * rng.standard_normal(angle.shape)
+    y = miss * np.sin(angle) + np.reshape(sigma_v, (-1, 1)) * rng.standard_normal(angle.shape)
+    return (np.hypot(x, y) <= dist).mean(axis=1)
+
+
+def model_miss_sigmas(tr: Tracks, cases: pd.DataFrame, model: ErrorModel):
+    """Per-case miss error (horizontal, vertical; km) from the repository's TLE error model.
+
+    Ages follow the screen: each day uses the element set nearest noon. Along-track error counts
+    only by its part across the line of approach, which vanishes for head-on meetings.
+    """
+    t, own = cases["t"].to_numpy(), cases["obj"].to_numpy()
+    pos = np.minimum(np.searchsorted(tr.ids, cases["partner"].to_numpy()), len(tr.ids) - 1)
+    partner = np.where(tr.ids[pos] == cases["partner"].to_numpy(), pos, own)
+    speed = np.sqrt(MU / (cases["alt"].to_numpy() + RE_EQ))
+    along = np.clip(1 - (cases["speed"].to_numpy() / (2 * speed)) ** 2, 0, 1)
+    horizontal, vertical = 0.0, 0.0
+    for obj in (own, partner):
+        noon = tr.make_key(obj, np.floor(t) + 0.5)
+        k = np.searchsorted(tr.key, noon)
+        near = np.stack([np.clip(k - 1, 0, len(tr.key) - 1), np.clip(k, 0, len(tr.key) - 1)])
+        gap = np.where(tr.obj[near] == obj, np.abs(tr.key[near] - noon), np.inf)
+        epoch = np.take_along_axis(tr.t[near], gap.argmin(axis=0)[None], 0)[0]
+        sigma = np.asarray(model.sigmas_vec(cases["alt"].to_numpy(), np.abs(t - epoch)))
+        horizontal = horizontal + sigma[:, 1] ** 2 * along + sigma[:, 2] ** 2 * (1 - along)
+        vertical = vertical + sigma[:, 0] ** 2
+    return np.sqrt(horizontal), np.sqrt(vertical)
+
+
+def error_models() -> dict[str, ErrorModel]:
+    """The repository's two TLE error models; they differ widely, so both are reported.
+
+    whole_catalogue includes satellites that manoeuvre, earlier_sample mostly old objects.
+    """
+    store = ROOT / "store"
     return {
-        "normalised": float(mde),
-        "dadt_m_per_day": mde * rate / dilution,
-        "along_track_dv_m_s": mde * dv_per_unit,
-        "power_check": float(np.mean(np.abs(shifted) > critical)),
-        "ratio_to_predicted_dv": mde * dv_per_unit / cfg.predicted_dv_m_s,
-        "dilution_factor": dilution,
+        "whole_catalogue": ErrorModel.load(store / "storm" / "standard_errmodel.json"),
+        "earlier_sample": ErrorModel.load(store / "errmodel.json"),
+    }
+
+
+def miss_dilution(tr, cases, dist, cfg: Config, rng, models: dict | None = None) -> dict:
+    """Share of an effect limited to true misses <= dist that survives miss-distance errors."""
+    w = cases["weight"].to_numpy() / cases["weight"].sum()
+    miss = cases["miss_km"].to_numpy()
+
+    def share(h, v):
+        n = len(miss)
+        h, v = np.broadcast_to(h, n), np.broadcast_to(v, n)
+        return float(w @ true_exposure_share(miss, h, v, dist, cfg.miss_draws, rng))
+
+    by_sigma = {s: share(s, s) for s in sorted({cfg.miss_sigma_km, *cfg.miss_sigma_checks_km})}
+    out = {
+        "factor": by_sigma[cfg.miss_sigma_km],
+        "sigma_km": cfg.miss_sigma_km,
+        "factor_by_sigma_km": {f"{s:g}": f for s, f in by_sigma.items()},
+    }
+    for name, model in (models or {}).items():
+        h, v = model_miss_sigmas(tr, cases, model)
+        out.setdefault("error_models", {})[name] = {
+            "factor": share(h, v),
+            "median_horizontal_km": float(np.median(h)),
+            "median_vertical_km": float(np.median(v)),
+        }
+    return out
+
+
+def solve_mde(test: dict, share: float, eff_cases: float, cfg: Config) -> float:
+    """Smallest mean contrast found with the wanted power (amendment 3).
+
+    The effect itself adds scatter, which matters when few objects carry the weight: only a
+    `share` of cases was truly exposed, and sign flips see the effect as noise.
+    """
+    z_alpha, z_power = norm.ppf(1 - cfg.alpha / 2), norm.ppf(cfg.power)
+    mixed = (1 - share) / share / eff_cases
+    mde = 0.0
+    for _ in range(100):
+        with_effect = test["se"] ** 2 + mixed * mde**2
+        flipped = with_effect + mde**2 / test["effective_objects"]
+        mde = z_alpha * math.sqrt(flipped) + z_power * math.sqrt(with_effect)
+    return float(mde)
+
+
+def detectable_effect(test: dict, cases: pd.DataFrame, miss: dict, cfg: Config) -> dict:
+    """MDE of plan section 10, uncorrected and corrected for every known loss of signal."""
+    w = cases["weight"].to_numpy() / cases["weight"].sum()
+    mde = solve_mde(test, miss["factor"], 1 / float(w @ w), cfg)
+    bg, after = cases["bg"].to_numpy(), cases["after_d"].to_numpy()
+    straddle = float(w @ (1 - cases["lag_d"].to_numpy() / after))
+    rate = float(w @ bg)
+    # da accumulated over the window (m) times n/2 gives the velocity change (m/s)
+    unit_dv = 0.5 * cases["n_rad_s"].to_numpy() * bg * after
+    dv_per_unit = float(w @ unit_dv)
+
+    def corrected(factor):
+        true = solve_mde(test, factor, 1 / float(w @ w), cfg) / (factor * cfg.fit_response)
+        dv = true * dv_per_unit
+        return {
+            "normalised": true / straddle,
+            "dadt_m_per_day": true / straddle * rate,
+            "along_track_dv_m_s": dv,
+            "ratio_to_predicted_dv": dv / cfg.predicted_dv_m_s,
+        }
+
+    band = np.floor(cases["alt"].to_numpy() / cfg.band_km) * cfg.band_km
+    by_altitude = {}
+    for b in np.unique(band):
+        m = band == b
+        by_altitude[f"{b:g}"] = {
+            "cases": int(m.sum()),
+            "weight_share": float(w[m].sum()),
+            "background_m_per_day": float(bg[m].mean()),
+            "corrected_dadt_m_per_day": corrected(miss["factor"])["normalised"]
+            * float(bg[m].mean()),
+        }
+    out = {
+        "normalised": mde,
+        "uncorrected": {
+            "dadt_m_per_day": mde * rate / straddle,
+            "along_track_dv_m_s": mde * dv_per_unit,
+            "ratio_to_predicted_dv": mde * dv_per_unit / cfg.predicted_dv_m_s,
+        },
+        "corrected": corrected(miss["factor"]),
+        "corrected_by_miss_sigma_km": {
+            k: corrected(f) for k, f in miss["factor_by_sigma_km"].items()
+        },
+        "factors": {
+            "straddling_pair": straddle,
+            "miss_distance": miss["factor"],
+            "tle_fit": cfg.fit_response,
+            "total": straddle * miss["factor"] * cfg.fit_response,
+        },
         "mean_background_m_per_day": rate,
         "dv_m_s_per_normalised_unit": dv_per_unit,
+        "by_altitude_km": by_altitude,
     }
+    if "error_models" in miss:
+        out["corrected_by_error_model"] = {
+            k: corrected(m["factor"]) for k, m in miss["error_models"].items()
+        }
+    return out
 
 
 def decide(primary, secondary, placebo, cfg: Config) -> str:
@@ -548,7 +727,12 @@ def decide(primary, secondary, placebo, cfg: Config) -> str:
     return "detection_needs_replication" if corroborated else "significant_not_corroborated"
 
 
-def run_test(elements: pd.DataFrame, approaches: pd.DataFrame, cfg: Config = Config()) -> dict:
+def run_test(
+    elements: pd.DataFrame,
+    approaches: pd.DataFrame,
+    cfg: Config = Config(),
+    models: dict[str, ErrorModel] | None = None,
+) -> dict:
     """Full analysis from parsed elements (see parse_elements) and approaches."""
     rng = np.random.default_rng(cfg.seed)
     tr = build_tracks(elements, cfg)
@@ -573,38 +757,48 @@ def run_test(elements: pd.DataFrame, approaches: pd.DataFrame, cfg: Config = Con
         reason = f"too few matched cases ({len(cases)} on {n_objects} objects)"
         return result | {"status": "not_run", "reason": reason}
 
-    obj, D = cases["obj"].to_numpy(), cases["D"].to_numpy()
-    primary = mean_test(D, obj, cfg, rng)
+    obj, D, w = cases["obj"].to_numpy(), cases["D"].to_numpy(), cases["weight"].to_numpy()
+    band = np.floor(cases["alt"].to_numpy() / cfg.band_km)
+    blocks = 100_000 * band + np.floor((cases["t"].to_numpy() - tr.t_ref) / cfg.window_d)
+    primary = mean_test(D, obj, cfg, rng, w, blocks)
     secondary = {
-        "dose_miss_distance": dose_test(cases["miss_km"], D, obj, cfg, rng),
-        "dose_relative_speed": dose_test(cases["speed"], D, obj, cfg, rng),
-        "self_controls_only": mean_test(cases["D_self"], obj, cfg, rng),
-        "altitude_controls_only": mean_test(cases["D_alt"], obj, cfg, rng),
+        "dose_miss_distance": dose_test(cases["miss_km"], D, obj, w, cfg, rng),
+        "dose_relative_speed": dose_test(cases["speed"], D, obj, w, cfg, rng),
+        "self_controls_only": mean_test(cases["D_self"], obj, cfg, rng, w, blocks),
+        "altitude_controls_only": mean_test(cases["D_alt"], obj, cfg, rng, w, blocks),
     }
     adjusted = holm({k: v["p"] for k, v in secondary.items()})
     for name, value in adjusted.items():
         secondary[name]["p_holm"] = value
-    placebo = mean_test(cases["D_placebo"], obj, cfg, rng)
-    weighted = mean_test(D, obj, cfg, rng, weights=cases["weight"])
-    mde = detectable_effect(primary, cases, cfg)
+    placebo = mean_test(cases["D_placebo"], obj, cfg, rng, w, blocks)
+    unweighted = mean_test(D, obj, cfg, rng, None, blocks)
+    miss = miss_dilution(tr, cases, dist, cfg, rng, models)
+    mde = detectable_effect(primary, cases, miss, cfg)
 
-    unit_dv = mde["dv_m_s_per_normalised_unit"]
-    unit_rate = mde["mean_background_m_per_day"] / mde["dilution_factor"]
-    primary["dadt_change_m_per_day"] = -primary["estimate"] * unit_rate
-    primary["ci95_dadt_m_per_day"] = [-v * unit_rate for v in reversed(primary["ci95"])]
-    primary["along_track_dv_m_s"] = -primary["estimate"] * unit_dv
-    primary["ci95_dv_m_s"] = [-v * unit_dv for v in reversed(primary["ci95"])]
+    factors = mde["factors"]
+    unit_dv = mde["dv_m_s_per_normalised_unit"] * factors["straddling_pair"]
+    unit_rate = mde["mean_background_m_per_day"]
+    primary["corrected"] = {
+        "estimate": primary["estimate"] / factors["total"],
+        "ci95": [v / factors["total"] for v in primary["ci95"]],
+    }
+    for name, unit in (("dadt_m_per_day", unit_rate), ("along_track_dv_m_s", unit_dv)):
+        primary["corrected"][name] = -primary["corrected"]["estimate"] * unit
+        primary["corrected"]["ci95_" + name] = [
+            -v * unit for v in reversed(primary["corrected"]["ci95"])
+        ]
 
     result |= {
         "status": "ok",
         "verdict": decide(primary, secondary, placebo, cfg),
         "primary": primary,
         "minimum_detectable_effect": mde,
+        "miss_distance_error": miss,
         "secondary": secondary,
         "diagnostics": {
             "placebo": placebo,
             "trimmed_mean_5pct": float(trim_mean(D, 0.05)),
-            "precision_weighted": weighted,
+            "unweighted_mean": unweighted,
         },
         "note": (
             "Non-detection bounds the effect at the stated sensitivity. It neither shows "
@@ -794,6 +988,7 @@ def main(argv=None) -> int:
     r.add_argument("--approaches", type=Path, required=True)
     r.add_argument("--out", type=Path, default=Path("store/wake/wake_null_test.json"))
     r.add_argument("--plan", type=Path, default=Path("docs/wake_null_test_plan.md"))
+    r.add_argument("--data-info", type=Path, help="info.json of wake_data.py, copied to the result")
     args = ap.parse_args(argv)
 
     if args.command == "test" and not args.plan.is_file():
@@ -807,8 +1002,10 @@ def main(argv=None) -> int:
         return 0
 
     elements = parse_elements(tles)
-    result = run_test(elements, pd.read_parquet(args.approaches))
+    result = run_test(elements, pd.read_parquet(args.approaches), models=error_models())
     result["data"]["rejected_tle_rows"] = len(tles) - len(elements)
+    if args.data_info:
+        result["data"]["source_info"] = json.loads(args.data_info.read_text())
     result["plan_sha256"] = hashlib.sha256(args.plan.read_bytes()).hexdigest()
     args.out.write_text(json.dumps(result, indent=2) + "\n")
     print(f"{result['status']}: {result.get('verdict', result.get('reason'))} -> {args.out}")

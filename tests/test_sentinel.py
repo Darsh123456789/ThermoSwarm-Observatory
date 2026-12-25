@@ -346,8 +346,9 @@ def test_assess_applies_storm_rule_only_in_storms():
     assert abs(s.sigT1_km / q.sigT1_km - 2.0) < 1e-9
 
 
-def test_cdm_roundtrip_preserves_pc():
+def test_cdm_roundtrip_preserves_pc(tmp_path):
     from observatory.cdm import write_cdm
+    from observatory.cdm_check import validate_cdm
     from observatory.collision import read_cdm
     from observatory.errmodel import ErrorModel
     from observatory.screening import assess, screen
@@ -360,9 +361,34 @@ def test_cdm_roundtrip_preserves_pc():
         text = write_cdm(e, created=epoch)
         c = read_cdm(text)
         assert abs(c.hbr - e["hbr_m"]) < 1e-6
-        assert "REF_FRAME = GCRF" in text and "COLLISION_PROBABILITY =" in text
+        assert "REF_FRAME = EME2000" in text and "COLLISION_PROBABILITY =" in text
+        (tmp_path / "m.cdm").write_text(text)
+        assert validate_cdm(tmp_path / "m.cdm") == []
+        assert abs(c.tca - pd.Timestamp(e["tca"])) <= pd.Timedelta("1us")    # rounded, not cut to 1 ms
         pc_back = c.pc()
         assert abs(pc_back - e["pc_nominal"]) <= 1e-3 * e["pc_nominal"] + 1e-30
+
+
+def test_cdm_does_not_invent_values(tmp_path):
+    from observatory.cdm import write_cdm
+    from observatory.cdm_check import validate_cdm
+    e = dict(i=5, j=70001, tca=pd.Timestamp("2026-01-02T06:00:00.123456", tz="America/Chicago"), name_i="Mixed Case 1",
+             name_j=np.nan, type_i="PAYLOAD", type_j="UNKNOWN", intl_i="2026-001A", intl_j="", pc_nominal=np.nan,
+             r1=[7000.0, 0, 0], v1=[0, 7.5, 0], r2=[7000.1, 0, 0], v2=[0, 0, 7.5],
+             **{f"sig{c}{k}_km": 0.1 for c in "RTN" for k in (1, 2)})
+    a = write_cdm(e, created=pd.Timestamp("2026-01-01T18:00", tz="America/Chicago"))
+    (tmp_path / "m.cdm").write_text(a)
+    assert validate_cdm(tmp_path / "m.cdm") == []
+    assert "TCA = 2026-01-02T12:00:00.123456" in a and "CREATION_DATE = 2026-01-02T00:00:00.000" in a
+    assert "COLLISION_PROBABILITY" not in a and "HBR" not in a          # unknown, so left out, not 0
+    assert "OBJECT_NAME = MIXED CASE 1" in a and "OBJECT_NAME = 70001" in a
+    assert "INTERNATIONAL_DESIGNATOR = 2026-001A" in a and "INTERNATIONAL_DESIGNATOR = UNKNOWN" in a
+    assert "MANEUVERABLE = NO" not in a                                 # neither object is known to be passive
+    b = write_cdm(e, created=pd.Timestamp("2026-01-02T18:00", tz="America/Chicago"))
+    ids = [t.split("MESSAGE_ID = ")[1].split()[0] for t in (a, b)]
+    assert ids[0] != ids[1]
+    with pytest.raises(ValueError, match="missing"):
+        write_cdm(dict(e, sigT1_km=np.nan))
 
 
 def test_storm_watch_flags_sensitive_encounters():

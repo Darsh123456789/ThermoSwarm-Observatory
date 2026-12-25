@@ -56,12 +56,13 @@ def make_case(seed, days=200, sd_ours=0.6, sd_noaa=0.6, phi=0.9,
 
 
 def tiny(obs, **cols):
-    """Rows at lead 0, one per 3-hour interval."""
+    """Rows at lead 0, one per 3-hour interval, after one quiet interval."""
     n = len(obs)
     t = pd.date_range(T0, periods=n, freq="3h")
     base = dict(issue=t, valid=t, lead=0, q10=1.0, q50=2.0, q90=3.0,
                 p_storm=0.5, storm_warning=False, noaa_kp=2.0)
-    return pd.DataFrame(base | cols, index=range(n)), pd.Series(obs, index=t, dtype=float)
+    kp = pd.Series([2, *obs], index=t.insert(0, t[0] - pd.Timedelta("3h")), dtype=float)
+    return pd.DataFrame(base | cols, index=range(n)), kp
 
 
 # -- known winner ----------------------------------------------------------
@@ -73,7 +74,7 @@ def test_better_forecaster_wins_with_significance(ours_better):
     winner = "ours" if ours_better else "noaa"
     for name in BINS:
         sig = out["lead_bins"][name]["significance"]
-        dm = sig["diebold_mariano"]
+        dm = sig["diebold_mariano"]["noaa"]
         assert dm["p_value"] < 0.001
         assert (dm["statistic"] < 0) == ours_better
         for key in ("mae", "rmse"):
@@ -93,7 +94,7 @@ def test_dm_p_values_uniform_for_equal_forecasters():
         out = verify(*make_case(1000 + seed), n_boot=0)
         for b in BINS:
             p[b].append(out["lead_bins"][b]["significance"]
-                        ["diebold_mariano"]["p_value"])
+                        ["diebold_mariano"]["noaa"]["p_value"])
     for b, values in p.items():
         values = np.array(values)
         assert stats.kstest(values, "uniform").pvalue > 0.01, b
@@ -104,7 +105,7 @@ def test_long_lag_p_value_guards_against_persistent_errors():
     short, long = [], []
     for seed in range(300):
         dm = (verify(*make_case(5000 + seed, phi=0.98, persistent=True), n_boot=0)
-              ["lead_bins"]["6-24h"]["significance"]["diebold_mariano"])
+              ["lead_bins"]["6-24h"]["significance"]["diebold_mariano"]["noaa"])
         assert (dm["hac_lag"], dm["long_lag"]) == (0, 3)
         short.append(dm["p_value"] < 0.05)
         long.append(dm["p_value_long_lag"] < 0.05)
@@ -118,7 +119,7 @@ def test_literally_identical_forecasts_give_no_p_value():
     df, kp = make_case(3)
     df["noaa_kp"] = df["q50"]
     sig = verify(df, kp, n_boot=200)["lead_bins"]["24-48h"]["significance"]
-    dm = sig["diebold_mariano"]
+    dm = sig["diebold_mariano"]["noaa"]
     assert dm["mean_loss_difference"] == 0 and dm["p_value"] is None
     assert "identical" in dm["reason"]
     mae = sig["bootstrap"]["ours_minus_noaa"]["mae"]
@@ -253,19 +254,6 @@ def test_duplicating_rows_within_issue_adds_no_significance():
     assert many["p_value"] == pytest.approx(one["p_value"])
 
 
-def test_bootstrap_sums_match_explicit_resampling():
-    rng = np.random.default_rng(8)
-    slot = np.sort(rng.integers(0, 250, 400))
-    slot[[0, -1]] = 0, 249
-    x = rng.normal(size=400)
-    b = fv.BlockBootstrap(T0 + pd.to_timedelta(slot * 3, unit="h"), 5, 0)
-    assert b.reason is None and b.n_blocks == 11
-    fast = b.sums(x[:, None])[:, 0]
-    for r in range(5):
-        drawn = np.concatenate([np.arange(s, s + 24) for s in b.starts[r]])[:250]
-        assert fast[r] == pytest.approx(sum(x[slot == s].sum() for s in drawn))
-
-
 # -- honesty rules ---------------------------------------------------------
 
 def test_identical_rows_and_missing_noaa():
@@ -321,7 +309,7 @@ def test_repeated_forecasts_of_one_storm_are_not_many_events():
 def test_short_record_gives_no_inference():
     df, kp = make_case(11, days=8)
     sig = verify(df, kp)["lead_bins"]["0-6h"]["significance"]
-    assert sig["diebold_mariano"]["p_value"] is None
+    assert sig["diebold_mariano"]["noaa"]["p_value"] is None
     assert sig["bootstrap"]["ours_minus_noaa"]["mae"]["ci95"] is None
     assert sig["bootstrap"]["ours_minus_noaa"]["mae"]["estimate"] is not None
 

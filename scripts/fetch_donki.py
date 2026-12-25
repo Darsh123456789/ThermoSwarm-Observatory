@@ -1,8 +1,9 @@
 """NASA CCMC DONKI: WSA-Enlil CME simulations as they were issued (public, no key needed).
-https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/WSAEnlilSimulations?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+https://ccmc.gsfc.nasa.gov/DONKI-API/get/WSAEnlilSimulations?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
 For every simulation: when it was completed (so a forecaster could have used it), the predicted
 Earth shock-arrival time, glancing-blow flag, Kp estimates for assumed IMF clock angles
-(kp_18/90/135/180) and the CME speed. Writes store/drivers/donki_enlil.csv."""
+(kp_18/90/135/180), the CMEs it was run for and their launch parameters. Writes store/drivers/donki_enlil.csv.
+cmeInputs[].ipsList is never stored: it lists shocks observed after the run, so it would leak the outcome."""
 import json
 import sys
 import time
@@ -14,8 +15,8 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 import os
 
-URLS = ["https://api.nasa.gov/DONKI/WSAEnlilSimulations",                     # needs api_key (DEMO_KEY: 30/h)
-        "https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/WSAEnlilSimulations"]
+URLS = ["https://ccmc.gsfc.nasa.gov/DONKI-API/get/WSAEnlilSimulations",           # no key; at most 60 days a request
+        "https://api.nasa.gov/DONKI/WSAEnlilSimulations"]                         # needs api_key (DEMO_KEY: 30/h)
 KEY = os.environ.get("NASA_API_KEY") or "DEMO_KEY"
 
 
@@ -38,17 +39,24 @@ def fetch_range(a, b):
     return None
 
 
-COLS = ["sim_id", "completed", "arrival", "duration_h", "kp_18", "kp_90", "kp_135", "kp_180", "glancing", "speed"]
+COLS = ["sim_id", "completed", "arrival", "duration_h", "kp_18", "kp_90", "kp_135", "kp_180", "glancing", "speed",
+        "cme_ids", "n_cmes", "cme_start", "cme_lat", "cme_lon", "half_angle", "feature", "au", "minor_impact", "rmin_re"]
 
 
 def to_rows(sims):
     rows = []
     for s in sims:
-        speed = max([c.get("speed") or 0 for c in (s.get("cmeInputs") or [])] or [0])
+        cmes = s.get("cmeInputs") or []
+        fast = max(cmes, key=lambda c: c.get("speed") or 0, default={})  # launch parameters: the fastest CME
+        ids = sorted({c["CMEID"] for c in cmes if c.get("CMEID")})
         rows.append(dict(sim_id=s.get("simulationID"), completed=s.get("modelCompletionTime"),
                          arrival=s.get("estimatedShockArrivalTime"), duration_h=s.get("estimatedDuration"),
                          kp_18=s.get("kp_18"), kp_90=s.get("kp_90"), kp_135=s.get("kp_135"), kp_180=s.get("kp_180"),
-                         glancing=s.get("isEarthGB"), speed=speed))
+                         glancing=s.get("isEarthGB"), speed=fast.get("speed") or 0,
+                         cme_ids=";".join(ids), n_cmes=len(ids), cme_start=fast.get("cmeStartTime"),
+                         cme_lat=fast.get("latitude"), cme_lon=fast.get("longitude"), half_angle=fast.get("halfAngle"),
+                         feature=fast.get("featureCode"), au=s.get("au"), minor_impact=s.get("isEarthMinorImpact"),
+                         rmin_re=s.get("rmin_re")))
     d = pd.DataFrame(rows, columns=COLS)
     return d[d.arrival.notna() & d.completed.notna()]
 
@@ -68,6 +76,9 @@ def main():
     out = ROOT / "store" / "drivers" / "donki_enlil.csv"
     donef = out.with_name("donki_done.json")
     done = set(json.loads(donef.read_text())) if donef.exists() else set()
+    if out.exists() and "cme_ids" not in pd.read_csv(out, nrows=0).columns:   # older layout: every month again
+        done = set()
+        donef.write_text("[]")
     t0, budget = time.time(), float(os.environ.get("DONKI_BUDGET_MIN", "45")) * 60
     now = pd.Timestamp.now().normalize()
     if len(sys.argv) > 1:

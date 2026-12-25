@@ -490,16 +490,16 @@ def client(tmp_path, session, clock=None):
 def test_fetch_caches_for_eight_hours(tmp_path, creds, caplog):
     caplog.set_level(logging.DEBUG)
     clock, session = Clock(), Session(Response(b"one"), Response(b"two"))
-    assert client(tmp_path, session, clock).fetch(je.FILE_15DAY) == b"one"
+    assert client(tmp_path, session, clock).fetch_by_name("a.zip") == b"one"
     assert session.posts[0][0] == "https://www.space-track.org/ajaxauth/login"
     assert session.gets == [(
         "https://www.space-track.org/publicfiles/query/class/download",
-        {"fileId": 23644})]
+        {"name": "a.zip"})]
     clock.now += 7.9 * 3600
-    assert client(tmp_path, session, clock).fetch(je.FILE_15DAY) == b"one"
+    assert client(tmp_path, session, clock).fetch_by_name("a.zip") == b"one"
     assert len(session.gets) == 1 and len(session.posts) == 1
     clock.now += 0.2 * 3600
-    assert client(tmp_path, session, clock).fetch(je.FILE_15DAY) == b"two"
+    assert client(tmp_path, session, clock).fetch_by_name("a.zip") == b"two"
     on_disk = b"".join(p.read_bytes() for p in tmp_path.iterdir()).decode()
     for secret in ("someone@example.org", "s3cret-value"):
         assert secret not in caplog.text + on_disk
@@ -508,47 +508,48 @@ def test_fetch_caches_for_eight_hours(tmp_path, creds, caplog):
 def test_missing_and_rejected_credentials(tmp_path, monkeypatch, creds):
     session = Session(login=b'{"Login":"Failed"}')
     with pytest.raises(je.CredentialsError) as err:
-        client(tmp_path, session).fetch(1)
+        client(tmp_path, session).fetch_by_name("1")
     assert "s3cret" not in str(err.value)
     monkeypatch.delenv("SPACETRACK_PASS")
     session = Session()
     with pytest.raises(je.CredentialsError, match="SPACETRACK_PASS"):
-        client(tmp_path, session).fetch(1)
+        client(tmp_path, session).fetch_by_name("1")
     assert not session.posts
 
 
 def test_session_expiry_logs_in_again_once(tmp_path, creds):
     session = Session(Response(status=401), Response(b"data"))
-    assert client(tmp_path, session).fetch(1) == b"data"
+    assert client(tmp_path, session).fetch_by_name("1") == b"data"
     assert len(session.posts) == 2
     session = Session(Response(status=401), Response(status=401))
     with pytest.raises(je.AccessError):
-        client(tmp_path, session).fetch(2)
+        client(tmp_path, session).fetch_by_name("2")
 
 
 @pytest.mark.parametrize("reply, error", [
     (Response(b"<!DOCTYPE html><html>"), je.AccessError),
     (Response(b""), je.AccessError),
     (Response(b"x", 404), je.AccessError),
+    (Response(b'{"error":"no such file"}'), je.AccessError),       # HTTP 200
     (Response(b"You've violated your query rate limit", 500), je.RateLimitError),
     (Response(b"x", 429), je.RateLimitError),
 ])
 def test_bad_replies_are_not_cached(tmp_path, creds, reply, error):
     with pytest.raises(error):
-        client(tmp_path, Session(reply)).fetch(5)
-    assert not (tmp_path / "file_5.dat").exists()
+        client(tmp_path, Session(reply)).fetch_by_name("5")
+    assert not list(tmp_path.glob("*.dat"))
 
 
 def test_download_limit_survives_restart(tmp_path, creds):
     clock = Clock()
     for i in range(10):
-        client(tmp_path, Session(Response(b"x")), clock).fetch(i)
+        client(tmp_path, Session(Response(b"x")), clock).fetch_by_name(f"{i}")
     session = Session(Response(b"x"), Response(b"x"))
     with pytest.raises(je.RateLimitError):
-        client(tmp_path, session, clock).fetch(99)
+        client(tmp_path, session, clock).fetch_by_name("99")
     assert not session.gets
     clock.now += 901
-    assert client(tmp_path, session, clock).fetch(99) == b"x"
+    assert client(tmp_path, session, clock).fetch_by_name("99") == b"x"
 
 
 def test_limiter_sleeps_through_short_waits(tmp_path):
@@ -595,3 +596,53 @@ def test_latest_file_of_a_series_and_zip(tmp_path, creds):
     raw = client(tmp_path, session).fetch_latest(je.FILE_15DAY)
     assert session.gets[1][1] == {"name": recs[1]["link"]}
     assert len(je.parse_ephemeris(raw).df) == 3
+
+
+def test_listing_error_object_is_not_cached(tmp_path, creds):
+    link = "NASAJSC_Ephemeris_23644_15Day_2026-12-21UTC18:30:40_01.zip"
+    good = json.dumps([{"date": "2026-12-21 18:30:50", "link": link}]).encode()
+    session = Session(Response(b'{"error":"try later"}'), Response(good), Response(b"data"))
+    c = client(tmp_path, session)
+    with pytest.raises(je.AccessError, match="try later"):
+        c.fetch_latest(je.FILE_15DAY)
+    assert c.fetch_latest(je.FILE_15DAY) == b"data"
+    with pytest.raises(je.AccessError, match="23645"):
+        c.fetch_latest(je.FILE_8WEEK)
+
+
+def test_damaged_zip_is_a_format_error():
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("e.oem", KVN)
+    raw = buf.getvalue()
+    for bad in (raw[:-40], raw[:60] + b"\xff" * 40 + raw[100:]):
+        with pytest.raises(je.FormatError, match="zip"):
+            je.parse_ephemeris(bad)
+
+
+def test_live_check_reads_the_zipped_readme(monkeypatch, capsys):
+    import io
+    import zipfile
+
+    def zipped(name, text):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr(name, text)
+        return buf.getvalue()
+
+    class Client:
+        def list_dirs(self):
+            return ["public-data-files-23644-nasajsc-prod"]
+
+        def list_files(self):
+            return [{"link": "NASAJSC_ReadMe_23643_x.zip"}]
+
+        def fetch_latest(self, series):
+            return zipped("ReadMe.txt", "about the files") if series == je.FILE_README else zipped("e.oem", KVN)
+
+    monkeypatch.setattr(je, "SpaceTrackPublicFiles", Client)
+    je.verify_live()
+    out = capsys.readouterr().out
+    assert "about the files" in out and "23645: OEM-KVN 'TESTSAT'" in out and "FAILED" not in out

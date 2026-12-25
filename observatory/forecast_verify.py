@@ -4,10 +4,12 @@ Entry point: ``verify(forecasts, kp_obs) -> dict`` (strict-JSON serialisable).
 
 Conventions
 -----------
-* Errors are forecast minus observation; differences are ours minus NOAA.
+* Errors are forecast minus observation; differences are ours minus reference.
 * Our point forecast is q50.
-* Ours-vs-NOAA numbers use only rows where both forecasts and the observation
-  exist. Our own probabilistic scores use every row of ours with an observation.
+* References: NOAA's issued forecast, persistence (the last complete Kp interval
+  before the issue time) and climatology (one constant Kp).
+* Comparisons use only rows where every forecaster and the observation exist. Our
+  own probabilistic scores use every row of ours with an observation.
 * One storm interval forecast from several issue times is one event, not many:
   the ``MIN_EVENTS`` gate counts distinct observed 3-hour storm intervals.
 * A score that is undefined or rests on too few events is None, never a number.
@@ -22,6 +24,11 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from .forecast_bootstrap import BlockBootstrap, influence
+from .forecast_claims import (ALPHA, HEADLINE_SCORES, MIN_EPISODES, REFERENCES,
+                              add_holm, headline_name)
+from .forecast_leadtime import storm_lead_times
+
 LEAD_BINS = ((0, 6), (6, 24), (24, 48), (48, 72))  # hours, [lo, hi)
 QUANTILES = (0.1, 0.5, 0.9)
 # Three-node interpolatory quadrature on [0, 1] at tau = 0.1, 0.5, 0.9; exact
@@ -30,9 +37,8 @@ CRPS_WEIGHTS = (25 / 96, 46 / 96, 25 / 96)
 STORM_THRESHOLDS = (5, 6, 7)
 MIN_EVENTS = 5
 STEP_H = 3
-BLOCK_H = 72
-MIN_BLOCKS = 10  # shortest record, in blocks, for which a bootstrap CI is given
-MIN_VALID_REPLICATES = 0.95
+CLIMATOLOGY_KP = 4 / 3  # median observed Kp 2010-2021, before NOAA's archive starts
+PERSISTENCE_MAX_AGE = 3  # intervals: carry the last known Kp at most 6 h further
 MIN_DM_ISSUES = 10
 PERSISTENCE_H = 72  # extra lag in the DM sensitivity check
 EPISODE_GAP_H = 24  # quiet gap that separates two storm episodes
@@ -205,10 +211,22 @@ def _hac_t(z: np.ndarray, times: np.ndarray, step: float, lag: int, h: int,
 def dm_test(loss_diff, issue, horizon_h: float) -> dict:
     """Diebold-Mariano test of zero mean loss difference (two-sided).
 
-    ``loss_diff`` is loss(ours) - loss(NOAA) per row and ``issue`` its issue
-    time. Rows are clustered by issue: with N rows over T issues,
-    z_t = (T/N) * sum over the rows of issue t of (d - mean d), so the tested
-    mean is exactly the MAE difference and same-issue correlation is absorbed.
+    ``loss_diff`` is loss(ours) - loss(reference) per row and ``issue`` its issue
+    time; see ``difference_test``.
+    """
+    d = np.asarray(loss_diff, float)
+    mean = float(d.mean()) if len(d) else None
+    out = difference_test(mean, (d - mean) / len(d) if len(d) else d, issue, horizon_h)
+    return {"mean_loss_difference": out.pop("difference")} | out
+
+
+def difference_test(estimate: float | None, psi, issue, horizon_h: float) -> dict:
+    """HAC t-test that a score difference is zero (two-sided).
+
+    ``psi`` is each row's influence on the difference (summing to zero); for the
+    MAE difference that is (d - mean d)/N and this is the Diebold-Mariano test.
+    Rows are clustered by issue, z_t = T * sum of psi over the rows of issue t,
+    so same-issue correlation is absorbed.
 
     Forecasts reaching ``horizon_h`` hours ahead, issued every s hours, overlap
     for h = ceil(horizon_h / s) consecutive issues, making the optimal-forecast
@@ -226,16 +244,18 @@ def dm_test(loss_diff, issue, horizon_h: float) -> dict:
     for days beyond it, so ``p_value_long_lag`` repeats the test with the lag
     extended by PERSISTENCE_H. If the two disagree, trust the larger.
     """
-    d = np.asarray(loss_diff, float)
+    psi = np.asarray(psi, float)
     out: dict[str, Any] = {
-        "mean_loss_difference": float(d.mean()) if len(d) else None,
-        "statistic": None, "p_value": None, "n_rows": len(d), "n_issues": 0,
+        "difference": estimate,
+        "statistic": None, "p_value": None, "n_rows": len(psi), "n_issues": 0,
         "issue_step_h": None, "overlap_h_steps": None, "hac_lag": None,
         "hln_factor": None, "df": None,
         "long_lag": None, "p_value_long_lag": None, "reason": None,
     }
-    if len(d) == 0:
+    if len(psi) == 0:
         return out | {"reason": "no paired rows"}
+    if estimate is None or not np.isfinite(psi).all():
+        return out | {"reason": "score unavailable (too few events or undefined)"}
     t_h = _hours(pd.DatetimeIndex(issue))
     times, cluster = np.unique(t_h, return_inverse=True)
     n_t = len(times)
@@ -246,15 +266,15 @@ def dm_test(loss_diff, issue, horizon_h: float) -> dict:
     h = max(1, math.ceil(horizon_h / step - 1e-9))
     lag = 3 * (h - 1)
     out |= {"issue_step_h": step, "overlap_h_steps": h, "hac_lag": lag}
-    if np.allclose(d, 0.0, atol=1e-12):
+    if abs(estimate) < 1e-12 and np.allclose(psi * len(psi), 0.0, atol=1e-12):
         return out | {"reason": "forecasts have identical losses"}
-    z = np.bincount(cluster, weights=d - d.mean()) * n_t / len(d)
-    main = _hac_t(z, times, step, lag, h, float(d.mean()))
+    z = np.bincount(cluster, weights=psi) * n_t
+    main = _hac_t(z, times, step, lag, h, estimate)
     if main is None:
         return out | {"reason": "record too short for the overlap lag, "
                                 "or zero variance"}
     long_lag = lag + math.ceil(PERSISTENCE_H / step)
-    robust = _hac_t(z, times, step, long_lag, h, float(d.mean()))
+    robust = _hac_t(z, times, step, long_lag, h, estimate)
     return out | {
         "statistic": main[0], "p_value": main[1], "hln_factor": main[2],
         "df": main[3], "long_lag": long_lag,
@@ -262,70 +282,23 @@ def dm_test(loss_diff, issue, horizon_h: float) -> dict:
     }
 
 
-class BlockBootstrap:
-    """Moving-block bootstrap over 3-hour valid-time slots.
-
-    Every row verifying in a slot travels with it, so all leads and issues of a
-    storm stay together. Scores must be functions of column sums, which lets
-    each replicate be built from prefix sums of per-slot totals.
-    """
-
-    def __init__(self, valid, n_boot: int, seed: int):
-        t = _hours(pd.DatetimeIndex(valid))
-        self.reason = None
-        self.n_blocks = 0
-        if len(t) == 0:
-            self.reason = "no rows"
-            return
-        self.slot = np.rint((t - t.min()) / STEP_H).astype(int)
-        self.n_slots = int(self.slot.max()) + 1
-        self.length = BLOCK_H // STEP_H
-        self.n_blocks = math.ceil(self.n_slots / self.length)
-        if n_boot < 1:
-            self.reason = "bootstrap disabled"
-        elif self.n_slots < MIN_BLOCKS * self.length:
-            self.reason = (f"record shorter than {MIN_BLOCKS} blocks of "
-                           f"{BLOCK_H} h")
-        else:
-            rng = np.random.default_rng(seed)
-            self.starts = rng.integers(
-                0, self.n_slots - self.length + 1, (n_boot, self.n_blocks))
-
-    def sums(self, columns: np.ndarray) -> np.ndarray:
-        """Column totals of each replicate, shape (n_boot, n_columns)."""
-        per_slot = np.column_stack([
-            np.bincount(self.slot, weights=c, minlength=self.n_slots)
-            for c in columns.T])
-        prefix = np.vstack([np.zeros(columns.shape[1]),
-                            np.cumsum(per_slot, axis=0)])
-        full, last = self.starts[:, :-1], self.starts[:, -1]
-        tail = self.n_slots - self.length * (self.n_blocks - 1)
-        return ((prefix[full + self.length] - prefix[full]).sum(axis=1)
-                + prefix[last + tail] - prefix[last])
-
-
-def _interval(estimate: float | None, replicates: np.ndarray | None,
-              higher_is_better: bool, reason: str | None,
-              other: str = "noaa") -> dict:
-    """Percentile 95% CI for a difference (ours minus other)."""
+def _interval(estimate: float | None, boot: dict | None, higher_is_better: bool,
+              other: str) -> dict:
+    """Difference (ours minus other), its 95% CI, and whom the CI favours."""
     out = {"estimate": estimate, "ci95": None, "excludes_zero": None,
            "favours": None, "higher_is_better": higher_is_better,
-           "valid_replicates": None, "reason": reason}
+           "block_days": None, "valid_replicates": None, "reason": None}
     if estimate is None:
         return out | {"reason": "score unavailable (too few events or undefined)"}
-    if replicates is None:
+    out |= boot
+    if out["ci95"] is None:
         return out
-    good = replicates[np.isfinite(replicates)]
-    frac = len(good) / len(replicates)
-    out["valid_replicates"] = frac
-    if frac < MIN_VALID_REPLICATES:
-        return out | {"reason": "score undefined in too many replicates"}
-    lo, hi = (float(x) for x in np.percentile(good, [2.5, 97.5]))
+    lo, hi = out["ci95"]
     sig = lo > 0 or hi < 0
     favours = None
     if sig:
         favours = "ours" if (lo > 0) == higher_is_better else other
-    return out | {"ci95": [lo, hi], "excludes_zero": sig, "favours": favours}
+    return out | {"excludes_zero": sig, "favours": favours}
 
 
 # --------------------------------------------------------------------------
@@ -351,8 +324,24 @@ def _check_range(x: np.ndarray, lo: float, hi: float, name: str) -> None:
                          f"[{lo}, {hi}] (missing values must be NaN)")
 
 
-def _prepare(forecasts: pd.DataFrame, kp_obs: pd.Series) -> tuple[pd.DataFrame, dict]:
-    """Validate both inputs and attach the observation to each forecast row."""
+def _persistence(issue: pd.Series, obs: pd.Series) -> np.ndarray:
+    """Last observed Kp of an interval that had ended by the issue time."""
+    last = pd.DatetimeIndex(issue).floor("3h") - pd.Timedelta(hours=STEP_H)
+    out = np.full(len(issue), np.nan)
+    for k in range(PERSISTENCE_MAX_AGE):
+        older = obs.reindex(last - pd.Timedelta(hours=STEP_H * k)).to_numpy()
+        out = np.where(np.isnan(out), older, out)
+    return out
+
+
+def _prepare(forecasts: pd.DataFrame, kp_obs: pd.Series,
+             climatology_kp: float) -> tuple[pd.DataFrame, dict, pd.Series]:
+    """Validate the inputs; attach observation and references to each row.
+
+    Column ``paired`` marks the rows on which every forecaster is available.
+    """
+    if not 0 <= climatology_kp <= 9:
+        raise ValueError("climatology_kp must lie in [0, 9]")
     missing = [c for c in REQUIRED if c not in forecasts.columns]
     if missing:
         raise ValueError(f"forecasts is missing columns {missing}")
@@ -362,7 +351,7 @@ def _prepare(forecasts: pd.DataFrame, kp_obs: pd.Series) -> tuple[pd.DataFrame, 
         raise ValueError("kp_obs has duplicate times")
     obs_v = kp_obs.to_numpy(dtype=float, na_value=np.nan)
     _check_range(obs_v, 0, 9, "kp_obs")
-    obs = pd.Series(obs_v, index=obs_t)
+    obs = pd.Series(obs_v, index=obs_t).sort_index()
 
     df = pd.DataFrame({
         c: forecasts[c].to_numpy(dtype=float, na_value=np.nan)
@@ -389,6 +378,10 @@ def _prepare(forecasts: pd.DataFrame, kp_obs: pd.Series) -> tuple[pd.DataFrame, 
     df["storm_warning"] = warn.to_numpy(dtype=bool)
 
     df["obs"] = obs.reindex(pd.DatetimeIndex(df["valid"])).to_numpy()
+    df["noaa"] = df["noaa_kp"]
+    df["persistence"] = _persistence(df["issue"], obs)
+    df["climatology"] = float(climatology_kp)
+    df["paired"] = df[list(REFERENCES)].notna().all(axis=1)
     in_range = df["lead"].between(LEAD_BINS[0][0], LEAD_BINS[-1][1], inclusive="left")
     has_obs = df["obs"].notna()
     has_q = df[["q10", "q50", "q90"]].notna().all(axis=1)
@@ -400,8 +393,11 @@ def _prepare(forecasts: pd.DataFrame, kp_obs: pd.Series) -> tuple[pd.DataFrame, 
     }
     df = df[in_range & has_obs & has_q].sort_values(["issue", "valid"])
     counts["n_scored_rows"] = len(df)
-    counts["n_paired_rows"] = int(df["noaa_kp"].notna().sum())
-    return df.reset_index(drop=True), counts
+    counts["n_unpaired_no_noaa"] = int(df["noaa"].isna().sum())
+    counts["n_unpaired_no_persistence"] = int(
+        (df["noaa"].notna() & df["persistence"].isna()).sum())
+    counts["n_paired_rows"] = int(df["paired"].sum())
+    return df.reset_index(drop=True), counts, obs
 
 
 def _event_counts(valid: pd.Series, event: np.ndarray) -> dict:
@@ -441,28 +437,31 @@ def _table_columns(warn: np.ndarray, event: np.ndarray) -> np.ndarray:
                             ~warn & ~event]).astype(float)
 
 
-def _paired_section(g: pd.DataFrame, hi: int, margin: float,
-                    n_boot: int, seed: int) -> dict:
-    """Everything that compares ours with NOAA, on identical rows."""
+def _paired_section(g: pd.DataFrame, name: str, hi: int, margin: float,
+                    n_boot: int, seed: int) -> tuple[dict, dict]:
+    """Everything that compares ours with the references, on identical rows.
+
+    Returns the report and, for the headline scores, {(score, reference): row}.
+    """
     obs = g["obs"].to_numpy()
-    fc = {"ours": g["q50"].to_numpy(), "noaa": g["noaa_kp"].to_numpy()}
+    fc = {"ours": g["q50"].to_numpy()} | {r: g[r].to_numpy() for r in REFERENCES}
     err = {k: v - obs for k, v in fc.items()}
     boot = BlockBootstrap(g["valid"], n_boot, seed)
-    diffs: dict[str, dict] = {}
+    diffs: dict[str, dict] = {r: {} for r in REFERENCES}
 
-    def compare(name, cols_a, cols_b, score_fn, keys, allowed):
-        est_a, est_b = (score_fn(c.sum(axis=0)[None, :]) for c in (cols_a, cols_b))
-        rep = None
-        if boot.reason is None:
-            ra, rb = score_fn(boot.sums(cols_a)), score_fn(boot.sums(cols_b))
-            rep = {k: ra[k] - rb[k] for k in keys}
-        for k in keys:
-            ok = allowed(k)
-            diffs[name + k] = _interval(
-                _num(est_a[k][0] - est_b[k][0]) if ok else None,
-                rep[k] if rep else None, k in HIGHER_IS_BETTER, boot.reason)
-        return tuple({k: _num(v[0]) if allowed(k) else None for k, v in e.items()}
-                     for e in (est_a, est_b))
+    def compare(prefix, ref, ours, other, score_fn, keys, allowed):
+        columns, k = np.hstack([ours, other]), ours.shape[1]
+        for key in keys:
+            def f(s, key=key):
+                return score_fn(s[..., :k])[key] - score_fn(s[..., k:])[key]
+            est = _num(f(columns.sum(axis=0))) if allowed(key) else None
+            diffs[ref][prefix + key] = _interval(
+                est, None if est is None else boot.interval(columns, f),
+                key in HIGHER_IS_BETTER, ref)
+
+    def values(columns, score_fn, allowed):
+        return {k: _num(v) if allowed(k) else None
+                for k, v in score_fn(columns.sum(axis=0)).items()}
 
     # Point scores
     storm = obs >= STORM_THRESHOLDS[0] - margin - EPS
@@ -473,52 +472,87 @@ def _paired_section(g: pd.DataFrame, hi: int, margin: float,
         out = _point_from_sums(s)
         return out | {"abs_bias": np.abs(out["bias"])}
 
-    ours, noaa = compare(
-        "", _point_columns(err["ours"], storm), _point_columns(err["noaa"], storm),
-        point_scores, ("mae", "rmse", "abs_bias", "mae_storm"),
-        lambda k: enough or k != "mae_storm")
-    for d in (ours, noaa):
-        del d["abs_bias"]
-    point = {"n_rows": len(g), "storm_events": storm_n, "ours": ours, "noaa": noaa}
+    def point_ok(key):
+        return enough or key != "mae_storm"
 
-    # Categorical storm scores
-    events = {}
+    cols = {k: _point_columns(e, storm) for k, e in err.items()}
+    point = {"n_rows": len(g), "storm_events": storm_n} | {
+        k: values(c, _point_from_sums, point_ok) for k, c in cols.items()}
+    for r in REFERENCES:
+        compare("", r, cols["ours"], cols[r], point_scores,
+                ("mae", "rmse", "abs_bias", "mae_storm"), point_ok)
+
+    # Categorical storm scores. Climatology never warns, so it has none.
+    def table_scores(s):
+        return contingency_scores(*np.moveaxis(s, -1, 0))
+
+    events, warning_columns = {}, {}
     for thr in STORM_THRESHOLDS:
         cut = thr - margin - EPS
         event = obs >= cut
         n_ev = _event_counts(g["valid"], event)
         ok = n_ev["n_intervals"] >= MIN_EVENTS
-        entry: dict[str, Any] = {"n_rows": len(g), "events": n_ev}
         rules = {"ours_q50": fc["ours"] >= cut}
         if thr == STORM_THRESHOLDS[0]:
             rules["ours_storm_warning"] = g["storm_warning"].to_numpy()
-        noaa_cols = _table_columns(fc["noaa"] >= cut, event)
+        rules |= {r: fc[r] >= cut for r in ("noaa", "persistence")}
+        columns = {k: _table_columns(w, event) for k, w in rules.items()}
+        if thr == STORM_THRESHOLDS[0]:
+            warning_columns, warnings_ok = columns, ok
+        events[str(thr)] = {"n_rows": len(g), "events": n_ev} | {
+            k: {"table": dict(zip(("hits", "false_alarms", "misses",
+                                   "correct_negatives"),
+                                  (int(x) for x in c.sum(axis=0)))),
+                "n_events": n_ev["n_intervals"],
+                **values(c, table_scores, lambda _: ok)}
+            for k, c in columns.items()}
+        for rule in rules:
+            if rule.startswith("ours"):
+                for r in ("noaa", "persistence"):
+                    compare(f"kp{thr}_{rule}_", r, columns[rule], columns[r],
+                            table_scores, EVENT_SCORES, lambda _: ok)
 
-        def with_table(cols, scores):
-            table = dict(zip(("hits", "false_alarms", "misses",
-                              "correct_negatives"),
-                             (int(x) for x in cols.sum(axis=0))))
-            return {"table": table, "n_events": n_ev["n_intervals"], **scores}
+    dm = {r: dm_test(np.abs(err["ours"]) - np.abs(err[r]), g["issue"], hi)
+          for r in REFERENCES}
 
-        for rule, warn in rules.items():
-            cols = _table_columns(warn, event)
-            s_ours, s_noaa = compare(
-                f"kp{thr}_{rule}_", cols, noaa_cols,
-                lambda s: contingency_scores(*s.T), EVENT_SCORES, lambda k: ok)
-            entry[rule] = with_table(cols, s_ours)
-            entry["noaa"] = with_table(noaa_cols, s_noaa)
-        events[str(thr)] = entry
+    # Headline rows: one test and one interval each
+    def headline(score, ref):
+        if score == "mae":
+            test, key = dm[ref], "mae"
+        else:
+            key = "kp5_ours_storm_warning_heidke"
+            est, psi = None, np.full(len(g), np.nan)
+            if warnings_ok:
+                both = np.hstack([warning_columns["ours_storm_warning"],
+                                  warning_columns[ref]])
 
-    dm = dm_test(np.abs(err["ours"]) - np.abs(err["noaa"]), g["issue"], hi)
+                def f(s):
+                    return (table_scores(s[..., :4])["heidke"]
+                            - table_scores(s[..., 4:])["heidke"])
+                est, psi = _num(f(both.sum(axis=0))), influence(f, both)
+            test = difference_test(est, psi, g["issue"], hi)
+        d = diffs[ref][key]
+        return {
+            "name": headline_name(score, name, ref), "score": score,
+            "lead_bin": name, "reference": ref, "estimate": d["estimate"],
+            "higher_is_better": d["higher_is_better"], "ci95": d["ci95"],
+            "p_value": test["p_value"], "p_value_long_lag": test["p_value_long_lag"],
+            "n_issues": test["n_issues"], "n_episodes": storm_n["n_episodes"],
+            "reason": test["reason"] or d["reason"]}
+
+    heads = {(score, r): headline(score, r)
+             for score, refs in (("mae", REFERENCES),
+                                 ("heidke_kp5", ("noaa", "persistence")))
+             for r in refs}
     return {
         "point": point,
         "storm_events": events,
         "significance": {
             "diebold_mariano": dm,
-            "bootstrap": {"n_blocks": boot.n_blocks, "block_h": BLOCK_H,
-                          "n_boot": n_boot, "ours_minus_noaa": diffs},
+            "bootstrap": {"n_boot": n_boot,
+                          **{f"ours_minus_{r}": diffs[r] for r in REFERENCES}},
         },
-    }
+    }, heads
 
 
 def _probabilistic_section(g: pd.DataFrame) -> dict:
@@ -557,31 +591,28 @@ def _p_storm_section(g: pd.DataFrame, margin: float, climatology: float | None,
         "reliability": reliability_table(p, event, show_frequency=ok),
         "auc": None, "roc": None,
     }
-    boot = BlockBootstrap(g["valid"], n_boot, seed)
-
-    def scores(s):
-        n, sq, ev, clim_sq = s.T
-        bs = sq / n
-        if climatology is None:
-            base = ev / n
-            return bs, base * (1 - base)
-        return bs, clim_sq / n
-
     if ok:
         c = 0.0 if climatology is None else climatology
         cols = np.column_stack([np.ones(len(g)), (p - event) ** 2, event,
                                 (c - event) ** 2]).astype(float)
-        bs, ref = (float(x[0]) for x in scores(cols.sum(axis=0)[None, :]))
-        rep = None
-        if boot.reason is None:
-            r_bs, r_ref = scores(boot.sums(cols))
-            rep = r_bs - r_ref
+
+        def scores(s):
+            n, sq, ev, clim_sq = np.moveaxis(s, -1, 0)
+            ref = ev / n * (1 - ev / n) if climatology is None else clim_sq / n
+            return sq / n, ref
+
+        def difference(s):
+            bs, ref = scores(s)
+            return bs - ref
+
+        bs, ref = (float(x) for x in scores(cols.sum(axis=0)))
+        boot = BlockBootstrap(g["valid"], n_boot, seed)
         out |= {
             "climatology": float(event.mean()) if climatology is None else c,
             "brier": bs, "brier_climatology": ref,
             "brier_skill": 1 - bs / ref if ref > 0 else None,
             "brier_minus_climatology": _interval(
-                bs - ref, rep, False, boot.reason, other="climatology"),
+                bs - ref, boot.interval(cols, difference), False, "climatology"),
             "auc": roc_auc(p, event), "roc": roc_curve(p, event),
         }
     return out
@@ -592,40 +623,61 @@ def _p_storm_section(g: pd.DataFrame, margin: float, climatology: float | None,
 # --------------------------------------------------------------------------
 
 def verify(forecasts: pd.DataFrame, kp_obs: pd.Series, *,
-           climatology: float | None = None, threshold_margin: float = 0.0,
+           climatology: float | None = None, climatology_kp: float = CLIMATOLOGY_KP,
+           threshold_margin: float = 0.0, headline=HEADLINE_SCORES,
            n_boot: int = 2000, seed: int = 20260101) -> dict:
     """Verify Kp forecasts against observations, per lead bin.
 
     climatology: reference P(storm) for the Brier skill score. Default: the
         observed base rate of the same rows (sample climatology).
+    climatology_kp: the constant Kp of the climatology reference.
     threshold_margin: subtracted from every storm threshold, for forecasts and
         observations alike. 0 is the literal Kp >= 5, 6, 7; 0.34 makes 4.67,
         5.67, 6.67 count, as in NOAA's G1, G2, G3 labels.
+    headline: (score, lead bin, reference) triples to correct together and judge
+        with ``forecast_claims.claim``. Fix them before seeing the data.
     n_boot, seed: bootstrap replicates (0 disables) and random seed.
     """
     if climatology is not None and not 0 <= climatology <= 1:
         raise ValueError("climatology must lie in [0, 1]")
     if not 0 <= threshold_margin < 1:
         raise ValueError("threshold_margin must lie in [0, 1)")
-    df, counts = _prepare(forecasts, kp_obs)
-    bins = {}
+    df, counts, obs = _prepare(forecasts, kp_obs, climatology_kp)
+    bins, heads = {}, {}
     for i, (lo, hi) in enumerate(LEAD_BINS):
         g = df[(df["lead"] >= lo) & (df["lead"] < hi)]
-        paired = g[g["noaa_kp"].notna()]
+        paired = g[g["paired"]]
         prob = g[g["p_storm"].notna()]
-        bins[f"{lo}-{hi}h"] = {
+        name = f"{lo}-{hi}h"
+        compared, rows = _paired_section(paired, name, hi, threshold_margin,
+                                         n_boot, seed + i)
+        heads |= {(score, name, ref): row for (score, ref), row in rows.items()}
+        bins[name] = {
             "lead_h": [lo, hi],
             "n_rows": len(g),
             "n_paired_rows": len(paired),
-            **_paired_section(paired, hi, threshold_margin, n_boot, seed + i),
+            **compared,
             "probabilistic": _probabilistic_section(g),
             "p_storm": _p_storm_section(prob, threshold_margin, climatology,
                                         n_boot, seed + i),
         }
+    unknown = [h for h in headline if tuple(h) not in heads]
+    if unknown or len(set(map(tuple, headline))) != len(headline):
+        raise ValueError(f"headline has unknown or repeated scores {unknown}")
+    paired = df[df["paired"]]
+    cut = STORM_THRESHOLDS[0] - threshold_margin - EPS
+    lead_time = storm_lead_times(paired, obs, {
+        "ours_storm_warning": paired["storm_warning"],
+        "ours_q50": paired["q50"] >= cut,
+        "noaa": paired["noaa"] >= cut,
+        "persistence": paired["persistence"] >= cut}, cut)
     return {
         "meta": {
             **counts,
-            "difference_sign": "ours minus noaa",
+            "difference_sign": "ours minus reference",
+            "references": {"noaa": "noaa_kp column",
+                           "persistence": "last complete Kp interval before issue",
+                           "climatology": climatology_kp},
             "min_events": MIN_EVENTS,
             "event_unit": "distinct observed 3-hour intervals",
             "storm_thresholds": [t - threshold_margin for t in STORM_THRESHOLDS],
@@ -635,5 +687,12 @@ def verify(forecasts: pd.DataFrame, kp_obs: pd.Series, *,
                                    if climatology is None else "supplied"),
             "seed": seed,
         },
+        "headline": {
+            "alpha": ALPHA, "min_episodes": MIN_EPISODES,
+            "correction": "Holm", "family_size": len(headline),
+            "is_default_list": tuple(map(tuple, headline)) == HEADLINE_SCORES,
+            "scores": add_holm([heads[tuple(h)] for h in headline]),
+        },
+        "storm_lead_time": lead_time,
         "lead_bins": bins,
     }

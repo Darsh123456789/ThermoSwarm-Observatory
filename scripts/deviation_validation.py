@@ -88,12 +88,12 @@ def run_sat(args):
         dr = P.drivers_persistence(drv, Satrec.twoline2rv(e.TLE_LINE1, e.TLE_LINE2).jdsatepoch
                                    + Satrec.twoline2rv(e.TLE_LINE1, e.TLE_LINE2).jdsatepochF)
         try:
-            fit0 = P.fit_orbit(lines, dr, span_days=3, horizon_days=HORIZON_D + 0.3)
+            fit0 = P.fit_orbit(lines, dr, span_days=3, horizon_days=HORIZON_D + 0.3, **P.fit_settings())
             mult, sig = None, None
             if model is not None:
                 mult, lo, hi = ml_multiplier(model, fit0.env, dr)
                 sig = (hi - lo) / (2 * 1.6448536)
-                fit = P.fit_orbit(lines, dr, span_days=3, horizon_days=HORIZON_D + 0.3, mult_fit=mult[None])
+                fit = P.fit_orbit(lines, dr, span_days=3, horizon_days=HORIZON_D + 0.3, mult_fit=mult[None], **P.fit_settings())
             else:
                 fit = fit0
         except Exception as ex:                                          # noqa: BLE001
@@ -153,7 +153,7 @@ def main():
     from truth_validation import WINDOWS
     data = os.environ.get("DATA", "/tmp/predictor_data")
     out = Path(os.environ.get("OUT", ROOT / "store" / "predictor"))
-    floor_json = (ROOT / "store" / "predictor" / "floor.json").read_text()
+    floor_json = P.fit_file("floor").read_text()
     ml_dir = os.environ.get("ML_MODEL", str(ROOT / "models" / "density"))
     only = os.environ.get("ONLY_WINDOWS")
     jobs = []

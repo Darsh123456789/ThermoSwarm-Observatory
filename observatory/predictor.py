@@ -22,11 +22,15 @@ Density along the path: NRLMSIS is evaluated once on a 60 s grid along a referen
 a local scale height, and corrected inside the integrator for the propagated altitude:
 rho = rho_ref(t) * exp(-(h - h_ref(t)) / H(t)) * multiplier(t).
 """
+import os
+
 import numpy as np
 import numba as nb
 import pymsis
 from sgp4.api import Satrec
 from sgp4.propagation import gstime
+
+from . import config as C
 
 MU = 398600.4418                      # km^3/s^2
 RE = 6378.137                         # km
@@ -321,8 +325,10 @@ class Environment:
         unix = (jd - 2440587.5) * 86400
         f107, f107a, aps = drivers(unix)
         dates = (unix * 1e6).astype("int64").astype("datetime64[us]")
-        rho0 = pymsis.calculate(dates, lon, lat, h, f107s=f107, f107as=f107a, aps=aps, version=2.1)[:, 0]
-        rho1 = pymsis.calculate(dates, lon, lat, h + 10.0, f107s=f107, f107as=f107a, aps=aps, version=2.1)[:, 0]
+        rho0 = pymsis.calculate(dates, lon, lat, h, f107s=f107, f107as=f107a, aps=aps, version=2.1,
+                                geomagnetic_activity=C.MSIS_AP_MODE)[:, 0]
+        rho1 = pymsis.calculate(dates, lon, lat, h + 10.0, f107s=f107, f107as=f107a, aps=aps, version=2.1,
+                                geomagnetic_activity=C.MSIS_AP_MODE)[:, 0]
         H = 10.0 / np.log(np.maximum(rho0 / np.maximum(rho1, 1e-30), 1.0001))
         sun, moon = sun_moon_teme(jd)
         self.env = np.ascontiguousarray(np.c_[rho0, h, H, sun, moon])
@@ -444,6 +450,26 @@ class OrbitFit:
         return propagate(self.env, self.y0[None], t_end_s, self.B, self.cram, mult, h, keep_s)
 
 
+# Settings of the orbit fit, shared by the validation, the daily run, the ISS study and the export so that
+# what is scored is what is issued. "improved" was chosen on the original periods (fit_experiment2.parquet)
+# and becomes operational only if it passes docs/predictor_holdout_plan_2.md.
+FIT_SETTINGS = {
+    "operational": dict(),
+    "improved": dict(obs=dict(back_revs=4, fwd_revs=0.5, per_set=6, last_fwd_days=2.0), sigT_per_day=1.0),
+}
+FIT_MODE = os.environ.get("PREDICTOR_FIT", "").strip() or "operational"
+
+
+def fit_settings():
+    return {k: dict(v) if isinstance(v, dict) else v for k, v in FIT_SETTINGS[FIT_MODE].items()}
+
+
+def fit_file(kind, mode=None):
+    """Blend weights or error floor (kind "blend" or "floor") that belong to an orbit fit."""
+    mode = mode or FIT_MODE
+    return C.STORE / "predictor" / (f"{kind}.json" if mode == "operational" else f"{kind}_{mode}.json")
+
+
 def fit_orbit(tles, drivers, span_days=3.0, horizon_days=7.0, cram=0.0, B_prior=None, B_prior_sig=1.0,
               mult_fit=None, iters=8, h=STEP_S, mult_fn=None, obs=None, sigT_per_day=0.0):
     """Fit state and drag coefficient at the epoch of the latest element set to all element sets in
@@ -533,12 +559,15 @@ def drivers_persistence(drivers_full, jd0):
     from .drivers import Drivers
     import pandas as pd
     t = pd.Timestamp((jd0 - 2440587.5) * 86400, unit="s")
-    three = drivers_full.three[drivers_full.three.index <= t].copy()          # 3-h value known at t
+    three = drivers_full.three[drivers_full.three.index + pd.Timedelta("3h") <= t].copy()          # finished intervals only
     daily = drivers_full.daily[drivers_full.daily.index < t.floor("D")].copy()  # daily values of past days
+    if not len(three) or not len(daily) or t - three.index[-1] > pd.Timedelta("27h") or t - daily.index[-1] > pd.Timedelta("4D"):
+        raise ValueError(f"space-weather data end too long before {t}: Kp {three.index.max()}, F10.7 {daily.index.max()}")
     fut3 = pd.date_range(three.index[-1] + pd.Timedelta("3h"), periods=8 * 12, freq="3h")
     three = pd.concat([three, pd.DataFrame({c: three[c].iloc[-1] for c in three.columns}, index=fut3)])
     futd = pd.date_range(daily.index[-1] + pd.Timedelta("1D"), periods=12, freq="1D")
     daily = pd.concat([daily, pd.DataFrame({c: daily[c].iloc[-1] for c in daily.columns}, index=futd)])
+    daily.loc[futd, "Ap"] = three.ap.resample("1D").mean().reindex(futd).ffill().to_numpy()   # consistent with the 3-h ap
     return Drivers(three, daily)
 
 
@@ -591,7 +620,7 @@ def drivers_forecast(drivers_full, jd0, forecasts):
     if f.empty:
         return base
     three = base.three.copy()
-    fut = three.index > t.floor("3h")
+    fut = three.index >= t.floor("3h")
     e0 = pd.Timestamp("2000-01-01")
     xq = (three.index[fut] - e0).total_seconds().to_numpy()
     xf = (pd.DatetimeIndex(f.valid) - e0).total_seconds().to_numpy()
@@ -646,7 +675,7 @@ def drivers_forecast_calibrated(drivers_full, jd0, forecasts, err_table):
     d = drivers_forecast(drivers_full, jd0, forecasts)
     t = pd.Timestamp((jd0 - 2440587.5) * 86400, unit="s")
     three = d.three.copy()
-    fut = three.index > t.floor("3h")
+    fut = three.index >= t.floor("3h")
     lead_h = (three.index[fut] - t).total_seconds().to_numpy() / 3600
     bias, sd = _err_lookup(err_table, np.minimum(lead_h, 95), three.kp.to_numpy()[fut])
     kp = np.clip(three.kp.to_numpy()[fut] + bias, 0, 9)
@@ -673,7 +702,7 @@ def storm_sigma_ln(env, drivers, ref_satrec):
     if not hasattr(drivers, "kp_sigma"):
         return np.zeros(len(env.t))
     three = drivers.three.copy()
-    fut = three.index > drivers.t_pred.floor("3h")
+    fut = three.index >= drivers.t_pred.floor("3h")
     sd3 = drivers.kp_sigma.reindex(three.index).fillna(0).to_numpy()[fut]
     # the storm side of the forecast error, through the full non-linear model: Kp raised by its 90%
     # one-sided error (1.645 sd), converted back to a log-density standard deviation

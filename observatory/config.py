@@ -4,6 +4,9 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("OBSERVATORY_ROOT", Path(__file__).resolve().parents[1]))
 STORE = ROOT / "store"            # derived, shareable data (densities, drivers) - committed
+# NRLMSIS geomagnetic mode: 1 = daily Ap (what the density model was trained on), -1 = 3-hourly storm-time ap.
+# Change it only together with a density model trained in the same mode (docs/predictor_holdout_plan_2.md).
+MSIS_AP_MODE = -1 if os.environ.get("MSIS_STORM_TIME", "").strip() == "1" else 1
 CACHE = ROOT / ".cache"           # raw element sets - never committed (Space-Track terms)
 REGISTRY = ROOT / "registry"      # hash-chained forecast registry - committed
 DOCS = ROOT / "docs"              # GitHub Pages site and JSON feed

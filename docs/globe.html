@@ -284,7 +284,7 @@ $("search").addEventListener("change", e => {
 });
 
 // ---------- panels
-function catBadge(c) { return `<span class="cat ${c}">${c.toUpperCase()}</span>`; }
+function catBadge(c) { return `<span class="cat ${c}">${c === "unknown" ? "RISK NOT COMPUTED" : c.toUpperCase()}</span>`; }
 function renderPanels() {
   const ev = $("ev"), al = $("al");
   if (!feed) { ev.innerHTML = "<p class='note'>No Sentinel run published yet.</p>"; al.innerHTML = ev.innerHTML; return; }

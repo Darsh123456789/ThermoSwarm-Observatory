@@ -1,0 +1,80 @@
+name: jsc-archive
+
+# Keeps every daily NASA JSC ISS ephemeris (Space-Track lists only the newest one) and refreshes the
+# drift statistics and the ISS validation. The files live in the Actions cache only, never in the repository.
+on:
+  schedule:
+    - cron: "47 20 * * *"       # the issue seen on 2026-12-21 came out at 18:30 UTC
+    - cron: "47 5 * * *"        # second chance for a late or failed run
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# Its own group: in a shared one a long job would delay it by hours, GitHub keeps only one waiting run per
+# group, and an issue missed here is lost. It sends a handful of requests.
+concurrency:
+  group: jsc-archive
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: store/jsc/cache
+          key: jsc-archive-
+          restore-keys: jsc-archive-
+      - uses: actions/cache/restore@v4
+        with:
+          path: store/discos
+          key: discos-
+          restore-keys: discos-
+
+      - name: Archive new issues, drift statistics
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+        run: python -m observatory.ephem_archive update
+
+      # saved before anything else can fail: a lost issue cannot be downloaded again
+      - name: Save the archive
+        if: always() && hashFiles('store/jsc/cache/archive/*.zip') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: store/jsc/cache
+          key: jsc-archive-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: ISS validation
+        if: always()
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASS: ${{ secrets.SPACETRACK_PASS }}
+        run: python scripts/iss_validation.py
+
+      # again with the element sets the validation fetched, so that the next run asks only for new ones
+      - name: Save the element-set cache
+        if: always() && hashFiles('store/jsc/cache/iss_gp.parquet') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: store/jsc/cache
+          key: jsc-archive-${{ github.run_id }}-${{ github.run_attempt }}-final
+
+      - name: Commit statistics
+        if: always()
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          for f in store/jsc/nasa_drift.json store/jsc/iss_validation.json; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && exit 0
+          git commit -m "NASA JSC ISS ephemerides: drift and validation statistics"
+          for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 10; done

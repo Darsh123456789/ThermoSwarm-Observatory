@@ -163,8 +163,9 @@ def download(
     raise NotAvailable(f"no TU Delft density file for {sat} {year:04d}-{month:02d}")
 
 
-def _get(http: requests.Session, url: str) -> bytes | None:
-    """Body of a valid zip, or None on 404."""
+def _get(http: requests.Session, url: str, is_valid=None) -> bytes | None:
+    """Body accepted by is_valid (default: an intact zip), or None on 404."""
+    is_valid = is_valid or _is_intact_zip
     problem = ""
     for attempt in range(RETRIES):
         if attempt:
@@ -177,9 +178,9 @@ def _get(http: requests.Session, url: str) -> bytes | None:
         if reply.status_code == 404:
             return None
         if reply.status_code == 200:
-            if _is_intact_zip(reply.content):
+            if is_valid(reply.content):
                 return reply.content
-            problem = "the reply is not an intact zip file"
+            problem = "the reply is not an intact file of the expected kind"
             continue
         problem = f"HTTP {reply.status_code}"
         if reply.status_code not in RETRY_STATUS:
@@ -321,7 +322,14 @@ def parse(text: str, sat: str) -> pd.DataFrame:
         raise FormatError(f"unreadable row: {exc}") from exc
     if clocks == {"GPS"}:
         t = gps_to_utc(t)
+    return standard_rows(sat, t, values)
 
+
+def standard_rows(sat: str, t: pd.Series, values: dict[str, pd.Series]) -> pd.DataFrame:
+    """COLUMNS from naive UTC times and alt_m, lon, lat_gd, lst_h, rho and (optional) flag.
+
+    Rows with a non-zero flag and rows with a missing or fill density are dropped.
+    """
     alt_km = values["alt_m"] / 1000.0
     out = pd.DataFrame(
         {

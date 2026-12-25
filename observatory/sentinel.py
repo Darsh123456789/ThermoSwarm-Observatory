@@ -88,15 +88,16 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
     plans = []
     if len(ev):
         risky = ev[(ev.cat_nominal != "low") | (ev.cat_max != "low") | (ev.cat_storm != "low")].copy()
-        risky = risky.sort_values("pc_max", ascending=False).head(MAX_PLANS)
+        risky = risky[risky.pc_max.notna()].sort_values("pc_max", ascending=False).head(MAX_PLANS)
+        log["pc_unknown"] = int((ev.cat_max == "unknown").sum())
         for e in risky.itertuples():
             movable = [k for k, t in ((1, e.type_i), (2, e.type_j)) if str(t).upper() == "PAYLOAD"]
             if not movable:
                 plans.append(dict(i=e.i, j=e.j, tca=_ts(e.tca), note="no manoeuvrable object (debris / rocket body)"))
                 continue
-            tca_jd = pd.Timestamp(e.tca).to_julian_date()
-            c1 = em.cov_rtn_m2(e.alt_km, tca_jd - e.epoch_i, regime)
-            c2 = em.cov_rtn_m2(e.alt_km, tca_jd - e.epoch_j, regime)
+            # the covariances of the assessment, storm rule included
+            c1 = np.diag((np.array([e.sigR1_km, e.sigT1_km, e.sigN1_km]) * 1e3) ** 2)
+            c2 = np.diag((np.array([e.sigR2_km, e.sigT2_km, e.sigN2_km]) * 1e3) ** 2)
             r1, v1, r2, v2 = (np.array(x) * 1e3 for x in (e.r1, e.v1, e.r2, e.v2))
             if movable[0] == 2:                         # manoeuvring object goes first
                 r1, v1, r2, v2, c1, c2 = r2, v2, r1, v1, c2, c1
@@ -226,8 +227,14 @@ def run(now, drivers=None, band_terms=None, iv_cal=None, bandmap=None, regime="q
             from .cdm import write_cdm
             cdm_dir.mkdir(parents=True, exist_ok=True)
             index = []
+            intl = dict(zip(cat.norad, cat.intl)) if "intl" in cat else {}
             for e in ev.sort_values(["pc_max", "miss_km"], ascending=[False, True]).head(50).to_dict("records"):
-                txt = write_cdm(e, created=now)
+                e.update(intl_i=intl.get(e["i"]), intl_j=intl.get(e["j"]))
+                try:
+                    txt = write_cdm(e, created=now)
+                except ValueError as ex:             # one bad event must not stop the others
+                    log.setdefault("cdm_skipped", []).append(f"{e['i']}-{e['j']}: {ex}"[:200])
+                    continue
                 mid = txt.split("MESSAGE_ID = ")[1].split("\n")[0].strip()
                 (cdm_dir / f"{mid}.cdm").write_text(txt)
                 index.append(dict(file=f"{mid}.cdm", i=int(e["i"]), j=int(e["j"]), tca=_ts(e["tca"]),

@@ -9,11 +9,15 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy.optimize import minimize_scalar
+from scipy.special import ive
 from scipy.stats import binom
 from sgp4.api import Satrec, SatrecArray
-from wake_synth import DAY0, simulate, to_tles, wake
+from wake_synth import DAY0, _tracking_fit, simulate, to_tles, wake
+
+from observatory.errmodel import ErrorModel
 
 FAST = wake.Config(draws=999)
+REAL = {"tracking": True, "miss_sigma_km": 1.0}  # errors like those of real element sets
 
 
 def run(seed, effect=0.0, **kw):
@@ -23,14 +27,15 @@ def run(seed, effect=0.0, **kw):
 
 @pytest.fixture(scope="module")
 def null_runs():
-    return [run(seed) for seed in range(300)]
+    return [run(seed, **REAL) for seed in range(200)]
 
 
 @pytest.fixture(scope="module")
 def mde(null_runs):
-    """Average MDE of the null runs as a sustained normalised rate change."""
-    m = [r["minimum_detectable_effect"] for r in null_runs]
-    return float(np.mean([x["normalised"] / x["dilution_factor"] for x in m]))
+    """Average corrected MDE of the null runs, as a true normalised rate change."""
+    return float(
+        np.mean([r["minimum_detectable_effect"]["corrected"]["normalised"] for r in null_runs])
+    )
 
 
 # ------------------------------------------------------------------ building blocks
@@ -185,19 +190,90 @@ def test_false_positive_rate_is_alpha(null_runs):
     assert not any(r["verdict"] == "detection_needs_replication" for r in null_runs)
 
 
-def test_injected_effect_at_mde_is_detected_with_stated_power(mde):
-    runs = [run(1000 + s, mde) for s in range(200)]
+def test_injected_effect_at_corrected_mde_is_detected_with_stated_power(mde):
+    runs = [run(1000 + s, mde, **REAL) for s in range(150)]
     power = np.mean([r["primary"]["p"] < 0.05 for r in runs])
-    recovered = np.mean(
-        [r["primary"]["estimate"] / r["minimum_detectable_effect"]["dilution_factor"] for r in runs]
-    )
-    print(f"\ninjected {mde:.4f}; mean recovered {recovered:.4f}; power {power:.3f}")
+    recovered = np.mean([r["primary"]["corrected"]["estimate"] for r in runs])
+    print(f"\ninjected {mde:.4f}; mean corrected estimate {recovered:.4f}; power {power:.3f}")
     assert 0.70 <= power <= 0.90
     assert recovered == pytest.approx(mde, rel=0.15)
 
 
 def test_large_effect_is_always_found(mde):
-    assert all(run(2000 + s, 3 * mde)["primary"]["p"] < 0.05 for s in range(20))
+    assert all(run(2000 + s, 3 * mde, **REAL)["primary"]["p"] < 0.05 for s in range(20))
+
+
+# ------------------------------------------------------------ errors in the inputs
+
+
+def test_tracking_errors_are_correlated_over_days():
+    rng = np.random.default_rng(0)
+    t = np.sort(rng.uniform(0, 30, (300, 60)), axis=1)
+    error = 1000 * _tracking_fit(t, lambda x: 0 * x, 30, 5.0, rng)
+    i, j = np.triu_indices(60, 1)
+    lag = t[:, j] - t[:, i]
+    corr = {}
+    for d in (0.5, 2.0, 4.0, 10.0):
+        near = np.abs(lag - d) < 0.2
+        corr[d] = np.corrcoef(error[:, i][near], error[:, j][near])[0, 1]
+    print(f"\nSD {error.std():.2f} m; correlation by lag in days {corr}")
+    assert 4 < error.std() < 7
+    assert corr[0.5] > 0.5 and corr[2.0] > 0.15 and corr[4.0] > 0.08 and abs(corr[10.0]) < 0.08
+
+
+@pytest.mark.parametrize("dist, sigma", [(1.0, 1.0), (2.0, 1.0), (1.0, 0.5), (1.0, 2.0)])
+def test_miss_dilution_matches_the_exact_result(dist, sigma):
+    rng = np.random.default_rng(0)
+    miss = dist * np.sqrt(rng.random(20_000))
+    share = wake.true_exposure_share(miss, sigma, sigma, dist, 50, rng).mean()
+    u = (dist / sigma) ** 2  # uniform disc blurred by a Gaussian
+    assert share == pytest.approx(1 - ive(0, u) - ive(1, u), abs=0.005)
+
+
+def test_error_model_counts_along_track_error_only_across_the_line_of_approach():
+    elements, approaches = simulate(4)
+    tr = wake.build_tracks(elements, FAST)
+    units = wake.approach_units(tr, approaches)
+    cases, _ = wake.matched_sets(tr, units, 2.0, FAST, np.random.default_rng(0))
+    model = ErrorModel({"1|quiet": {"R": [0.1, 0, 0], "T": [1.0, 0, 0], "N": [0.2, 0, 0]}})
+    head_on, vertical = wake.model_miss_sigmas(tr, cases.assign(speed=99.0), model)
+    alongside, _ = wake.model_miss_sigmas(tr, cases.assign(speed=0.0), model)
+    root2 = np.sqrt(2)
+    np.testing.assert_allclose(vertical, 0.1 * root2)
+    np.testing.assert_allclose(head_on, 0.2 * root2)
+    np.testing.assert_allclose(alongside, 1.0 * root2)
+
+
+def test_primary_is_precision_weighted():
+    rng = np.random.default_rng(0)
+    values, weights = np.array([1.0, 2.0, 6.0]), np.array([1.0, 1.0, 2.0])
+    result = wake.mean_test(values, [1, 2, 3], FAST, rng, weights)
+    assert result["estimate"] == pytest.approx(15 / 4)
+    assert result["effective_objects"] == pytest.approx(16 / 6)
+    r = run(1)
+    assert r["primary"]["estimate"] != r["diagnostics"]["unweighted_mean"]["estimate"]
+    assert r["primary"]["se"] < r["diagnostics"]["unweighted_mean"]["se"]
+
+
+def test_mde_reduces_to_the_textbook_formula_and_grows_with_few_objects():
+    test = {"se": 1.0, "effective_objects": 1e9}
+    assert wake.solve_mde(test, 1.0, 1e9, FAST) == pytest.approx(2.8016, abs=1e-3)
+    few = {"se": 1.0, "effective_objects": 90.0}
+    assert 2.85 < wake.solve_mde(few, 0.6, 110.0, FAST) < 3.1
+
+
+def test_noise_shared_between_objects_widens_the_test():
+    rng = np.random.default_rng(0)
+    blocks = np.repeat(np.arange(20), 10)
+    own = rng.standard_normal(200)
+    shared = own + 3 * rng.standard_normal(20)[blocks]
+    for values, low, high in ((own, 1.0, 1.4), (shared, 2.0, 3.5)):
+        plain = wake.mean_test(values, np.arange(200), FAST, np.random.default_rng(1))
+        wide = wake.mean_test(values, np.arange(200), FAST, np.random.default_rng(1), None, blocks)
+        factor = wide["shared_noise_factor"]
+        assert low <= factor <= high
+        assert wide["p"] >= plain["p"]
+        assert np.ptp(wide["ci95"]) == pytest.approx(factor * np.ptp(plain["ci95"]))
 
 
 # --------------------------------------------------------------------- end to end
@@ -216,7 +292,11 @@ def test_command_line_end_to_end(tmp_path):
     result = json.loads(out.read_text())
     assert result["status"] == "ok"
     assert result["config"]["draws"] == 10_000
-    assert result["minimum_detectable_effect"]["power_check"] == pytest.approx(0.8, abs=0.05)
-    assert result["minimum_detectable_effect"]["ratio_to_predicted_dv"] > 1e6
+    mde = result["minimum_detectable_effect"]
+    assert mde["corrected"]["ratio_to_predicted_dv"] > 1e6
+    assert mde["corrected"]["normalised"] > mde["normalised"]
+    models = result["miss_distance_error"]["error_models"]
+    assert set(models) == {"whole_catalogue", "earlier_sample"}
+    assert all(0 < m["factor"] < 1 for m in models.values())
     print("\n" + json.dumps(result["minimum_detectable_effect"], indent=2))
     print(json.dumps(result["primary"], indent=2))

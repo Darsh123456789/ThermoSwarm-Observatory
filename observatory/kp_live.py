@@ -6,6 +6,8 @@ donki_enlil.csv, refreshed every 6 hours) and NOAA's current 3-day forecast. Eve
 (store/drivers/kp_forecast_log.csv) beside NOAA's, so the two are scored prospectively as the
 observed Kp arrives: a live record, not only a backtest.
 """
+import hashlib
+
 import numpy as np
 import pandas as pd
 import requests
@@ -51,7 +53,8 @@ def merge_hourly(old, new):
 
 def realtime_hourly():
     """Hourly solar wind in the OMNI layout (B, By_gsm, Bz_gsm, V, N, T, Pdyn, Dst) from the last
-    day of real-time 1-minute data, appended to a rolling local store so that a full day is kept."""
+    day of real-time 1-minute data, appended to a store that keeps every hour: the only record of what a
+    live forecast could know (OMNI is cleaned afterwards)."""
     w = _records(WIND).rename(columns={"proton_density": "N", "proton_speed": "V", "proton_temperature": "T"})
     m = _records(MAG).rename(columns={"bt": "B", "by_gsm": "By_gsm", "bz_gsm": "Bz_gsm"})
     num = lambda d, cols: d[cols].apply(pd.to_numeric, errors="coerce")
@@ -65,10 +68,9 @@ def realtime_hourly():
     store = C.STORE / "drivers" / "rtsw_hourly.csv"
     if store.exists():
         h = merge_hourly(pd.read_csv(store, index_col=0, parse_dates=True), h)
-    h = h[h.index > h.index.max() - pd.Timedelta("30D")]
     store.parent.mkdir(parents=True, exist_ok=True)
     h.to_csv(store)
-    return h.dropna(how="all")
+    return h[h.index > h.index.max() - pd.Timedelta("30D")].dropna(how="all")
 
 
 def forecast(now=None, model_dir=None):
@@ -94,22 +96,41 @@ def forecast(now=None, model_dir=None):
     kp = kp.reindex(pd.date_range(kp.index.min(), issue - pd.Timedelta("3h"), freq="3h")).ffill(limit=2)
     X = kpml.build([issue], kp,
                    daily.f107, H, D, F, with_target=False)
-    use_noaa = X.noaa_kp.notna().all()
-    md = model_dir or (C.ROOT / "models" / "kp" / ("B" if use_noaa else "A"))
-    P = kpml.KpForecaster.load(md).predict(X)
+    # model B was trained and scored on the leads NOAA covers (never all 72 h): use it there, A elsewhere
+    use_noaa = X.noaa_kp.notna().to_numpy() & (model_dir is None)
+    P = kpml.KpForecaster.load(model_dir or C.ROOT / "models" / "kp" / "A").predict(X)
+    if use_noaa.any():
+        PB = kpml.KpForecaster.load(C.ROOT / "models" / "kp" / "B").predict(X)
+        P = PB.where(pd.Series(use_noaa, index=PB.index), P)
     out = pd.DataFrame(dict(issue=X.issue, valid=X.valid, lead=X.lead, q10=P.q10.round(2), q50=P.q50.round(2),
-                            q90=P.q90.round(2), noaa_kp=X.noaa_kp, model="B" if use_noaa else "A"))
+                            q90=P.q90.round(2), noaa_kp=X.noaa_kp, model=np.where(use_noaa, "B", "A")))
+    # XGBoost accepts missing values, so a frozen feed would otherwise give a normal-looking forecast
+    out["missing_inputs"] = ",".join(k for k, c in (("kp", "kp0"), ("solar_wind", "V_1"), ("magnetic_field", "Bz_gsm_1")) if X[c].isna().any())
+    out["made_at"] = pd.Timestamp.now("UTC").tz_localize(None).floor("s")
+    out["noaa_issued"] = F[F.issued <= issue].issued.max() if len(F) else pd.NaT
+    out["model_id"] = "/".join(model_id(C.ROOT / "models" / "kp" / m) for m in ("A", "B")) if model_dir is None else "custom"
     if "p_storm" in P:
         out["p_storm"] = P.p_storm.round(3)
         out["storm_warning"] = P.storm_warning
     return out
 
 
+def model_id(folder):
+    """Short fingerprint of a model's files, so that the live record says which model made a forecast."""
+    h = hashlib.sha256()
+    for f in sorted(folder.glob("*")):
+        h.update(f.name.encode() + f.read_bytes())
+    return h.hexdigest()[:8]
+
+
 def log_forecast(fc):
+    """Append-only: the first forecast of an issue time stands. A later run knows more, and replacing the
+    row would flatter the live record."""
     old = pd.read_csv(LOG, parse_dates=["issue", "valid"]) if LOG.exists() else pd.DataFrame()
-    if len(old):
-        old = old[old.issue != fc.issue.iloc[0]]
+    if len(old) and (old.issue == fc.issue.iloc[0]).any():
+        return False
     pd.concat([old, fc], ignore_index=True).to_csv(LOG, index=False)
+    return True
 
 
 def live_scores():

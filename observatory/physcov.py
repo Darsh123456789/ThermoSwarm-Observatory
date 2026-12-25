@@ -42,14 +42,10 @@ def _rtn_cov(dpos, basis):
     return (d ** 2).mean(axis=0)
 
 
-def uncertainty(fit, t_query_s, sigma_ln=None, mult_nominal=None, n_ens=24, tau_h=8.0, seed=0, h=STEP_S):
-    """Standard deviations (q, 3) in R, T, N (km) of the prediction at t_query_s (s from the fit
-    epoch, increasing, >= 0), split by cause: returns dict(od=..., density=..., total_no_floor=...).
-
-    sigma_ln: density log-uncertainty on the fit environment grid (array) or scalar; None -> 0.25.
-    mult_nominal: the nominal density multiplier row used for the fit and prediction (or None)."""
+def _flights(fit, tq, sigma_ln, mult_nominal, n_ens, tau_h, seed, h):
+    """The two batches behind every uncertainty: the nominal orbit with its 7 finite-difference
+    neighbours, and the density ensemble. Returns (times, states, steps, times, ensemble states)."""
     env = fit.env
-    tq = np.asarray(t_query_s, float)
     t_end = tq[-1] + 120.0
     n_grid = len(env.t)
     nom = np.ones(n_grid) if mult_nominal is None else np.asarray(mult_nominal, float).ravel()
@@ -60,6 +56,25 @@ def uncertainty(fit, t_query_s, sigma_ln=None, mult_nominal=None, n_ens=24, tau_
     for j in range(7):
         Pm[j + 1, j] += scale[j]
     tt, st = P.propagate(env, Pm[:, :6], t_end, np.exp(Pm[:, 6]), fit.cram, nom[None], h, 60.0)
+    # atmosphere ensemble
+    rng = np.random.default_rng(seed)
+    sig = np.full(n_grid, 0.25) if sigma_ln is None else np.broadcast_to(np.asarray(sigma_ln, float), (n_grid,))
+    z = ou_paths(n_ens, n_grid, P.GRID_S, tau_h * 3600.0, rng)
+    future = (env.t >= 0).astype(float)                               # the fit has absorbed the past
+    M = nom[None] * np.exp(sig[None] * z * future[None])
+    ys = np.repeat(fit.y0[None], n_ens, axis=0)
+    tt2, st2 = P.propagate(env, ys, t_end, fit.B, fit.cram, M, h, 60.0)
+    return tt, st, scale, tt2, st2
+
+
+def uncertainty(fit, t_query_s, sigma_ln=None, mult_nominal=None, n_ens=24, tau_h=8.0, seed=0, h=STEP_S):
+    """Standard deviations (q, 3) in R, T, N (km) of the prediction at t_query_s (s from the fit
+    epoch, increasing, >= 0), split by cause: returns dict(od=..., density=..., total_no_floor=...).
+
+    sigma_ln: density log-uncertainty on the fit environment grid (array) or scalar; None -> 0.25.
+    mult_nominal: the nominal density multiplier row used for the fit and prediction (or None)."""
+    tq = np.asarray(t_query_s, float)
+    tt, st, scale, tt2, st2 = _flights(fit, tq, sigma_ln, mult_nominal, n_ens, tau_h, seed, h)
     pos = P.hermite(tt, st, tq)                                       # (q, 8, 3)
     vel_i = np.clip(np.searchsorted(tt, tq), 0, len(tt) - 1)
     v_nom = st[vel_i, 0, 3:]
@@ -70,19 +85,54 @@ def uncertainty(fit, t_query_s, sigma_ln=None, mult_nominal=None, n_ens=24, tau_
     G = np.einsum("qij,qkj->qik", basis, Phi)                         # (q, 3, 7) in RTN
     cov_od = np.einsum("qik,kl,qjl->qij", G, C, G)
     var_od = np.maximum(np.einsum("qii->qi", cov_od), 0)
-    # atmosphere ensemble
-    rng = np.random.default_rng(seed)
-    sig = np.full(n_grid, 0.25) if sigma_ln is None else np.broadcast_to(np.asarray(sigma_ln, float), (n_grid,))
-    z = ou_paths(n_ens, n_grid, P.GRID_S, tau_h * 3600.0, rng)
-    t_grid = env.t
-    future = (t_grid >= 0).astype(float)                              # the fit has absorbed the past
-    M = nom[None] * np.exp(sig[None] * z * future[None])
-    ys = np.repeat(fit.y0[None], n_ens, axis=0)
-    tt2, st2 = P.propagate(env, ys, t_end, fit.B, fit.cram, M, h, 60.0)
     pe = P.hermite(tt2, st2, tq)                                      # (q, m, 3)
     var_rho = _rtn_cov(np.transpose(pe - pos[:, :1], (1, 0, 2)), basis)
     return dict(od=np.sqrt(var_od), density=np.sqrt(var_rho), total_no_floor=np.sqrt(var_od + var_rho),
                 nominal=pos[:, 0])
+
+
+def covariance(fit, t_query_s, floor, sigma_ln=None, mult_nominal=None, n_ens=24, tau_h=8.0, seed=0, h=STEP_S):
+    """Full (q, 6, 6) covariance in R, T, N (km, km/s) at t_query_s, which must be multiples of 60 s.
+
+    Same flights as uncertainty(), keeping velocities and correlations. The position variances equal
+    floor.sigma(uncertainty(...)["total_no_floor"], lead) ** 2.
+
+    The Floor is calibrated on position errors only. It is carried to velocity with the relations of
+    a near-circular orbit of angular rate w (inertial velocity error in the nominal RTN axes):
+      along-track dT, a timing error              -> dv_R = -w dT
+      radial dR, an eccentricity error            -> dv_T = -w dR   (no change of orbital energy)
+      cross-track dN, a plane error of random phase -> dv_N with sigma w * sigma_N, uncorrelated
+    and its scale k_c multiplies the velocity component tied to the same error (R with v_T, T with
+    v_R, N with v_N). The velocity terms have not been tested against truth."""
+    tq = np.asarray(t_query_s, float)
+    k = np.rint(tq / 60.0).astype(int)
+    if tq.ndim != 1 or not len(tq) or tq[0] < 0 or np.any(np.diff(tq) <= 0) or np.any(np.abs(tq - 60.0 * k) > 1e-6):
+        raise ValueError("t_query_s must be increasing multiples of 60 s, >= 0")
+    if not np.isfinite(fit.cov).all():
+        raise ValueError("the orbit fit has no valid covariance")
+    _, st, scale, _, st2 = _flights(fit, tq, sigma_ln, mult_nominal, n_ens, tau_h, seed, h)
+    nom = st[k, 0]                                                    # (q, 6)
+    basis = np.stack(P.rtn(nom[:, :3], nom[:, 3:]), axis=1)
+
+    def to_rtn(d):                                                    # (q, m, 6) differences
+        return np.concatenate([np.einsum("qij,qmj->qmi", basis, d[..., :3]),
+                               np.einsum("qij,qmj->qmi", basis, d[..., 3:])], axis=2)
+
+    G = to_rtn((st[k, 1:] - nom[:, None]) / scale[None, :, None])     # (q, 7, 6)
+    E = to_rtn(st2[k] - nom[:, None])                                 # (q, m, 6)
+    phys = np.einsum("qki,kl,qlj->qij", G, fit.cov, G) + np.einsum("qmi,qmj->qij", E, E) / n_ens
+    kR, kT, kN = (floor.scale[c] for c in "RTN")
+    D = np.array([kR, kT, kN, kT, kR, kN])
+    lead = tq / 86400.0
+    fR, fT, fN = ((a + b * lead) ** 2 for a, b in (floor.coef[c] for c in "RTN"))
+    w = np.linalg.norm(np.cross(nom[:, :3], nom[:, 3:]), axis=1) / (nom[:, :3] ** 2).sum(axis=1)
+    F = np.zeros((len(tq), 6, 6))
+    for pos, vel, var in ((0, 4, fR), (1, 3, fT)):
+        F[:, pos, pos], F[:, vel, vel] = var, w ** 2 * var
+        F[:, pos, vel] = F[:, vel, pos] = -w * var
+    F[:, 2, 2], F[:, 5, 5] = fN, w ** 2 * fN
+    out = D[:, None] * phys * D + F
+    return (out + out.transpose(0, 2, 1)) / 2
 
 
 class Floor:

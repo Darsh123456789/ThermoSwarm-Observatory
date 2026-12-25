@@ -220,3 +220,107 @@ def test_gabbard_x_is_centred_on_the_parent(explosion):
     # the tightest point of the X (smallest apogee - perigee) lies at the parent's period
     width = g.apogee_km - g.perigee_km
     assert abs(g.period_min[width.nsmallest(10).index].median() - p.period_min) < 0.5
+
+
+# ---------------------------------------------------------------- published coefficients and scale factors
+def test_am_coefficients_equal_the_published_table():
+    """Eqs. 5-7 as printed in the final report of ESA/ESOC contract 15857/01/D/HK(SC) (Rossi et al. 2004), with
+    rounded slopes, written out independently of _am_large and _am_small. lam = log10(Lc in m). The report
+    rounds one slope, the rocket-body sigma2, to 0.16; 0.1636 is what makes that line end at its own value 0.1."""
+    def pick(x, lo, hi, below, mid, above):
+        return np.where(x <= lo, below, np.where(x >= hi, above, mid))
+
+    x = np.linspace(-3.9, 0.9, 481)
+    rocket = [pick(x, -1.4, 0.0, 1.0, 1 - 0.3571 * (x + 1.4), 0.5), pick(x, -0.5, 0.0, -0.45, -0.45 - 0.9 * (x + 0.5), -0.9),
+              0.55 + 0 * x, -0.9 + 0 * x, pick(x, -1.0, 0.1, 0.28, 0.28 - 0.1636 * (x + 1), 0.1)]
+    craft = [pick(x, -1.95, 0.55, 0.0, 0.3 + 0.4 * (x + 1.2), 1.0), pick(x, -1.1, 0.0, -0.6, -0.6 - 0.318 * (x + 1.1), -0.95),
+             pick(x, -1.3, -0.3, 0.1, 0.1 + 0.2 * (x + 1.3), 0.3), pick(x, -0.7, -0.1, -1.2, -1.2 - 1.333 * (x + 0.7), -2.0),
+             pick(x, -0.5, -0.3, 0.5, 0.5 - (x + 0.5), 0.3)]
+    small = [pick(x, -1.75, -1.25, -0.3, -0.3 - 1.4 * (x + 1.75), -1.0), np.where(x <= -3.5, 0.2, 0.2 + 0.1333 * (x + 3.5))]
+    for ours, printed in ((B._am_large(x, True), rocket), (B._am_large(x, False), craft), (B._am_small(x), small)):
+        for a, b in zip(ours, printed):
+            assert np.abs(a - b).max() < 5e-4                           # the rounding of the printed slopes
+
+
+@pytest.mark.parametrize("s", [0.1, 0.5, 2.0])
+def test_scale_s_scales_the_count(s):
+    f = B.sbm_fragments("explosion", 1000.0, lc_min_m=0.02, rng=SEED, scale_s=s)
+    for lc in (0.02, 0.05, 0.1):
+        law = 6 * s * lc ** -1.6
+        assert abs((f.lc_m >= lc).sum() - law) < 4 * np.sqrt(law) + 2   # + 2: at least two pieces above 1 m
+    assert f.mass_kg.sum() <= 1000.0 and f.attrs["scale_s"] == s
+
+
+def test_scale_s_default_and_limits():
+    a, b = (B.sbm_fragments("explosion", 1000.0, rng=1, **k) for k in ({}, dict(scale_s=1.0)))
+    pd.testing.assert_frame_equal(a, b)
+    assert all(0 < s <= 2 for s in B.EXPLOSION_SCALE_S.values())
+    for kw in (dict(kind="explosion", scale_s=0.0),
+               dict(kind="collision", projectile_mass_kg=1.0, impact_speed_kms=10.0, scale_s=0.5)):
+        with pytest.raises(ValueError):
+            B.sbm_fragments(parent_mass_kg=1000.0, **kw)
+
+
+# ---------------------------------------------------------------- two parents
+def test_split_catastrophic_collision():
+    share, count = [], []
+    for s in range(40):
+        f = B.sbm_fragments("collision", 900.0, projectile_mass_kg=560.0, impact_speed_kms=11.6, rng=s)
+        a, b = B.split_collision(f, 900.0, 560.0, rng=s)
+        assert sorted(np.r_[a.index, b.index]) == list(f.index)         # each fragment exactly once
+        pd.testing.assert_frame_equal(pd.concat([a, b]).sort_index(), f, check_like=True)
+        assert a.mass_kg.sum() <= 900.0 and b.mass_kg.sum() <= 560.0
+        share.append(a.mass_kg.sum() / f.mass_kg.sum())
+        count.append(len(a) / len(f))
+    assert np.mean(share) == pytest.approx(900 / 1460, abs=0.01)
+    assert np.mean(count) == pytest.approx(900 / 1460, abs=0.03)
+
+
+def test_split_order_and_small_body():
+    # 10 kg into 1000 kg: the small body gets about 1 % of the mass, and nothing longer than itself
+    f = B.sbm_fragments("collision", 1000.0, projectile_mass_kg=10.0, impact_speed_kms=10.0, rng=SEED)
+    small, large = B.split_collision(f, 10.0, 1000.0, rng=1)
+    assert small.mass_kg.sum() <= 10.0 < large.mass_kg.sum() and small.lc_m.max() <= B._parent_length(10.0)
+    a, b = B.split_collision(f, 1000.0, 10.0, rng=1)
+    assert b.mass_kg.sum() <= 10.0 and a.mass_kg.sum() <= 1000.0
+
+
+def test_split_cratering_collision():
+    f = B.sbm_fragments("collision", 1000.0, projectile_mass_kg=0.5, impact_speed_kms=10.0, rng=SEED)
+    target, proj = B.split_collision(f, 1000.0, 0.5, rng=1)
+    assert f.attrs["remnant_index"] in target.index and proj.mass_kg.sum() <= 0.5
+
+
+def test_split_refuses_wrong_input():
+    f = B.sbm_fragments("collision", 1000.0, projectile_mass_kg=10.0, impact_speed_kms=10.0, rng=SEED)
+    with pytest.raises(ValueError, match="1010"):
+        B.split_collision(f, 1000.0, 20.0)
+    with pytest.raises(ValueError):
+        B.split_collision(B.sbm_fragments("explosion", 1000.0, rng=1), 500.0, 500.0)
+
+
+# ---------------------------------------------------------------- hard element-set fits
+@pytest.mark.filterwarnings("ignore:cloud_satrecs")
+@pytest.mark.parametrize("name,most_lost", [("geo", 2), ("gto", 4)])
+def test_near_equatorial_geo_and_gto_fits(name, most_lost):
+    """GEO at 0.05 deg and GTO perigee: at most `most_lost` of ~960 fragments stay without an element set."""
+    f = B.sbm_fragments("collision", 1000.0, projectile_mass_kg=10.0, impact_speed_kms=10.0, rng=3)
+    parent = dict(geo=circular(35786.0, 0.05), gto=(np.array([B.RE_WGS72 + 250, 0, 0]), 10.2 * np.array([0, 0.9, 0.43])))
+    r, v = B.cloud_states(*parent[name], f, rng=4)
+    sats = B.cloud_satrecs(EPOCH, r, v, f.am_m2kg)
+    bound = np.sum(v * v, axis=1) / 2 < B.MU_WGS72 / np.linalg.norm(r, axis=1)
+    fitted = np.array([s is not None for s in sats])
+    assert (bound & ~fitted).sum() <= most_lost and not (fitted & ~bound).any()
+    for j in np.flatnonzero(fitted):
+        rs, vs = state_at(sats[j], EPOCH)
+        assert np.linalg.norm(rs - r[j]) < 0.010 and np.linalg.norm(vs - v[j]) < 2e-3
+        assert sats[j].inclo >= 0
+
+
+def test_position_only_fits_are_announced():
+    # node 0, inclination 0.02 deg at GEO: inside the hole that SGP4 cannot reach
+    a, i = 42164.0, np.radians(0.0212)
+    r, v = np.array([a, 0, 0]), np.sqrt(B.MU_WGS72 / a) * np.array([0, np.cos(i), np.sin(i)])
+    with pytest.warns(RuntimeWarning, match="position"):
+        s, = B.cloud_satrecs(EPOCH, [r], [v], 0.01)
+    assert np.linalg.norm(state_at(s, EPOCH)[0] - r) < 0.010

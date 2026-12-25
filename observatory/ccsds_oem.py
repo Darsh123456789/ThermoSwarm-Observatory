@@ -9,11 +9,16 @@ Structures shared by the writers and the reader:
     df    t (UTC), x, y, z [km], vx, vy, vz [km/s]; optionally ax, ay, az [km/s**2]
     cov   (n, 6, 6) array, state order x y z vx vy vz, units km and km/s; or None
     meta  dict keyed by CCSDS keyword. Helper keys that are not CCSDS keywords:
-            COV_REF_FRAME    TEME or RTN; one value, or one per matrix
+            COV_REF_FRAME    RTN, TEME, EME2000 or GCRF; one value, or one per matrix.
+                             Required whenever cov is given.
             COV_EPOCH        epochs of the matrices, needed only if they are not df.t
             COMMENT_HEADER, COMMENT_META, COMMENT_DATA, COMMENT_COV   str or list of str
           The writers always derive CCSDS_OEM_VERS, START_TIME and STOP_TIME, so values
           for these left in meta by read_oem are ignored. CREATION_DATE defaults to now.
+
+Frames: meta["REF_FRAME"] always names the frame that df is IN. The writers convert to
+``ref_frame``, by default EME2000, the observatory's frame for exchanged files. Pass
+ref_frame="TEME" for a TEME file.
 """
 
 import importlib.util
@@ -32,12 +37,14 @@ from typing import Any, NamedTuple
 import numpy as np
 import pandas as pd
 
+from . import frames as fr
+
 __all__ = ["OEM", "OEMError", "read_oem", "validate_oem", "write_oem_kvn", "write_oem_xml"]
 
 VERSION = "3.0"
-# ODM 8.3.3 prints this URL. It is only a hint for recipients; it is never fetched here.
+# Current schema set. ODM 8.3.3 still prints the 3.0.0 address. Never fetched here.
 SCHEMA_LOCATION = (
-    "https://sanaregistry.org/r/ndmxml_unqualified/ndmxml-3.0.0-master-3.0.xsd"
+    "https://sanaregistry.org/r/ndmxml_unqualified/ndmxml-4.0.0-master-4.0.xsd"
 )
 SCHEMA_ENV = "CCSDS_NDM_SCHEMA"  # path of a locally downloaded NDM/XML master schema
 
@@ -70,8 +77,17 @@ EPOCH_KEYS = {
 NORMATIVE_TEXT = ("CENTER_NAME", "REF_FRAME", "TIME_SYSTEM", "INTERPOLATION")
 DERIVED = {"CCSDS_OEM_VERS", "START_TIME", "STOP_TIME"}
 COMMENT_KEYS = ("COMMENT_HEADER", "COMMENT_META", "COMMENT_DATA", "COMMENT_COV")
-FIXED = {"CENTER_NAME": "EARTH", "REF_FRAME": "TEME", "TIME_SYSTEM": "UTC"}
-COV_FRAMES = ("TEME", "RTN")
+FIXED = {"CENTER_NAME": "EARTH", "TIME_SYSTEM": "UTC"}
+EXCHANGE_FRAME = "EME2000"
+COV_FRAMES = (*fr.INERTIAL, "RTN")
+DEFAULT_DEGREE = 7  # Hermite; needs 4 states
+
+# PLACEHOLDER: the observatory is not in the SANA organizations registry, which ODM table
+# 5-2 asks for. Replace it once registered; until then every file says so in a comment.
+ORIGINATOR_PLACEHOLDER = "THERMOSWARM"
+PLACEHOLDER_NOTE = (
+    f"ORIGINATOR {ORIGINATOR_PLACEHOLDER} is a placeholder, not a SANA-registered organization"
+)
 
 STATE = ["x", "y", "z", "vx", "vy", "vz"]
 ACCEL = ["ax", "ay", "az"]
@@ -768,10 +784,15 @@ def _schema(path: str) -> Any:
 
 
 def write_oem_kvn(
-    path: str | os.PathLike, meta: Mapping[str, Any], df: pd.DataFrame, cov: np.ndarray | None = None
+    path: str | os.PathLike,
+    meta: Mapping[str, Any],
+    df: pd.DataFrame,
+    cov: np.ndarray | None = None,
+    *,
+    ref_frame: str = EXCHANGE_FRAME,
 ) -> None:
-    """Write one ephemeris as OEM 3.0 in KVN (ODM sections 5 and 7)."""
-    p = _prepare(meta, df, cov)
+    """Write one ephemeris as OEM 3.0 in KVN (ODM sections 5 and 7), in ``ref_frame``."""
+    p = _prepare(meta, df, cov, ref_frame)
 
     def num(row: Any) -> str:  # 16 significant digits, the KVN maximum (ODM 7.5.7)
         return " ".join(f"{v: .15E}" for v in row)
@@ -793,10 +814,15 @@ def write_oem_kvn(
 
 
 def write_oem_xml(
-    path: str | os.PathLike, meta: Mapping[str, Any], df: pd.DataFrame, cov: np.ndarray | None = None
+    path: str | os.PathLike,
+    meta: Mapping[str, Any],
+    df: pd.DataFrame,
+    cov: np.ndarray | None = None,
+    *,
+    ref_frame: str = EXCHANGE_FRAME,
 ) -> None:
-    """Write one ephemeris as OEM 3.0 in NDM/XML (ODM section 8, XML section 4)."""
-    p = _prepare(meta, df, cov)
+    """Write one ephemeris as OEM 3.0 in NDM/XML (ODM section 8, XML section 4), in ``ref_frame``."""
+    p = _prepare(meta, df, cov, ref_frame)
 
     def put(parent: ET.Element, tag: str, text: str = "", **attributes: str) -> ET.Element:
         el = ET.SubElement(parent, tag, attributes)
@@ -861,21 +887,33 @@ def _clean(name: str, value: Any) -> str:
     return text.strip()
 
 
-def _prepare(meta: Mapping[str, Any], df: pd.DataFrame, cov: np.ndarray | None) -> _Prepared:
+def _prepare(
+    meta: Mapping[str, Any], df: pd.DataFrame, cov: np.ndarray | None, ref_frame: str
+) -> _Prepared:
     meta = {k: v for k, v in meta.items() if v is not None}
+    meta.setdefault("ORIGINATOR", ORIGINATOR_PLACEHOLDER)
     known = {*HEADER, *METADATA, *COMMENT_KEYS, "COV_REF_FRAME", "COV_EPOCH"}
     if unknown := sorted(set(meta) - known):
         raise OEMError(f"unknown meta keys {unknown}")
-    if missing := [k for k in ("ORIGINATOR", "OBJECT_NAME", "OBJECT_ID", *FIXED) if k not in meta]:
+    if missing := [k for k in ("OBJECT_NAME", "OBJECT_ID", "REF_FRAME", *FIXED) if k not in meta]:
         raise OEMError(f"meta lacks {missing}")
     for key, value in FIXED.items():
         if meta[key] != value:
             raise OEMError(f"{key} must be {value} for this writer, got {meta[key]!r}")
+    for name in (meta["REF_FRAME"], ref_frame):
+        if name not in fr.INERTIAL:
+            raise OEMError(f"REF_FRAME must be one of {fr.INERTIAL}, got {name!r}")
+    if df.attrs.get("ref_frame", meta["REF_FRAME"]) != meta["REF_FRAME"]:
+        raise OEMError(f"df is marked {df.attrs['ref_frame']} but meta says {meta['REF_FRAME']}")
     if not re.fullmatch(r"\d{4}-\d{3}[A-Z]{1,3}|UNKNOWN", str(meta["OBJECT_ID"]), re.ASCII):
         raise OEMError(
             f"OBJECT_ID {meta['OBJECT_ID']!r} is not an international designator such as "
             "1998-067A, nor UNKNOWN (ODM table 5-3)"
         )
+    if "INTERPOLATION" not in meta and "INTERPOLATION_DEGREE" not in meta and len(df) >= 4:
+        meta["INTERPOLATION"] = "HERMITE"
+    if meta.get("INTERPOLATION") == "HERMITE":
+        meta.setdefault("INTERPOLATION_DEGREE", DEFAULT_DEGREE)
     if ("INTERPOLATION" in meta) != ("INTERPOLATION_DEGREE" in meta):
         raise OEMError("give INTERPOLATION and INTERPOLATION_DEGREE together (ODM table 5-3)")
 
@@ -895,6 +933,19 @@ def _prepare(meta: Mapping[str, Any], df: pd.DataFrame, cov: np.ndarray | None) 
     cov_frames: list[str] = []
     if cov is not None:
         cov, cov_epochs, cov_frames = _prepare_cov(meta, cov, epochs)
+
+    source, teme_epoch = meta["REF_FRAME"], None
+    if source == "TEME" and ref_frame != "TEME":  # REF_FRAME_EPOCH makes it "TEME of epoch"
+        teme_epoch = meta.pop("REF_FRAME_EPOCH", None)
+    if source != ref_frame:
+        states = fr.convert_states(states, source, ref_frame, epochs, teme_epoch)
+        meta["REF_FRAME"] = ref_frame
+    for i, frame in enumerate(cov_frames):
+        if frame not in ("RTN", ref_frame):
+            cov[i] = fr.convert_covariance(
+                cov[i : i + 1], frame, ref_frame, cov_epochs[i : i + 1], teme_epoch=teme_epoch
+            )[0]
+            cov_frames[i] = ref_frame
 
     # All strings share one fixed-width layout per column, so text order is time order.
     span = epochs + [e.ljust(len(epochs[0]), "0") for e in cov_epochs]
@@ -916,6 +967,8 @@ def _prepare(meta: Mapping[str, Any], df: pd.DataFrame, cov: np.ndarray | None) 
     for key in COMMENT_KEYS:
         lines = meta.get(key, [])
         comments[key] = [_clean(key, c) for c in ([lines] if isinstance(lines, str) else lines)]
+    if meta["ORIGINATOR"] == ORIGINATOR_PLACEHOLDER and PLACEHOLDER_NOTE not in comments["COMMENT_HEADER"]:
+        comments["COMMENT_HEADER"].insert(0, PLACEHOLDER_NOTE)
     return _Prepared(fill(HEADER), fill(METADATA), comments, epochs, states, cov, cov_epochs, cov_frames)
 
 
@@ -935,10 +988,9 @@ def _prepare_cov(
     if len(cov_epochs) != n:
         raise OEMError(f"{n} matrices but {len(cov_epochs)} epochs; set meta['COV_EPOCH']")
 
-    frame = meta.get("COV_REF_FRAME")
-    if frame is None:
-        frame = meta["REF_FRAME"]
-        warnings.warn(f"COV_REF_FRAME not given; writing the covariance as {frame}", stacklevel=4)
+    if "COV_REF_FRAME" not in meta:
+        raise OEMError(f"cov given without COV_REF_FRAME; say which of {COV_FRAMES} it is in")
+    frame = meta["COV_REF_FRAME"]
     frames = [frame] * n if isinstance(frame, str) else list(frame)
     if len(frames) != n or not set(frames) <= set(COV_FRAMES):
         raise OEMError(f"COV_REF_FRAME must be one of {COV_FRAMES}, one value or one per matrix")

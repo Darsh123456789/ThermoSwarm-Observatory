@@ -4,16 +4,17 @@ Typical use::
 
     from observatory import jsc_ephem as je
 
-    raw = je.SpaceTrackPublicFiles().fetch(je.FILE_15DAY)   # cached, rate limited
-    eph = je.parse_ephemeris(raw)                           # format auto-detected
-    out = je.compare(eph, predicted_teme_df)                # R / A / C differences
+    raw = je.SpaceTrackPublicFiles().fetch_latest(je.FILE_15DAY)   # cached, rate limited
+    eph = je.parse_ephemeris(raw)                                  # opens zips, detects the format
+    out = je.compare(eph, predicted_teme_df)                       # R / A / C differences
 
 Credentials come only from SPACETRACK_USER and SPACETRACK_PASS. They are read at
 login, are not stored on any object, and never appear in logs or exceptions.
 
-Endpoint status: nothing here has been exercised against a logged-in Space-Track
-session. Run ``python -m observatory.jsc_ephem`` once with credentials set; it
-prints what each endpoint returns.
+Endpoint status (live, 2026-12-22): login, ``dirs``, ``loadpublicdata`` and
+``download?name=<link>`` work; ``download?fileId=<number>`` answers HTTP 400, so
+the numbers below name a series, not a file. ``python -m observatory.jsc_ephem``
+repeats the check and prints the ReadMe.
 
 Conventions: km, km/s, UTC (tz-aware); covariances in km^2, km^2/s, km^2/s^2,
 ordered x, y, z, vx, vy, vz.
@@ -30,6 +31,7 @@ import re
 import time
 import warnings
 import zipfile
+import zlib
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -61,7 +63,7 @@ BASE_URL = "https://www.space-track.org"
 LOGIN_URL = f"{BASE_URL}/ajaxauth/login"
 PUBLIC_URL = f"{BASE_URL}/publicfiles/query/class"
 
-FOLDER = "nasajsc"
+# Series numbers as they appear in the file names, NASAJSC_..._<series>_...zip
 FILE_README = 23643
 FILE_15DAY = 23644
 FILE_8WEEK = 23645
@@ -243,6 +245,9 @@ class SpaceTrackPublicFiles:
             raise AccessError(f"{urlsplit(url).path}: empty response")
         if body.lstrip().startswith((b"<!doctype html", b"<html")):
             raise AccessError(f"{urlsplit(url).path}: got a web page, not a file")
+        # Space-Track reports some errors as HTTP 200 with a small JSON object.
+        if re.match(rb'\s*\{\s*"error"', body):
+            raise AccessError(f"{urlsplit(url).path}: {resp.content[:200].decode('utf-8', 'replace')}")
         return resp
 
     # -- cache -------------------------------------------------------------
@@ -290,21 +295,17 @@ class SpaceTrackPublicFiles:
         except ValueError as exc:
             raise AccessError(f"class {cls} did not return JSON") from exc
 
-    def fetch(self, file_id: int) -> bytes:
-        """Download by numeric ID (``download?fileId=...``)."""
-        file_id = int(file_id)
-        return self._cached(
-            f"file_{file_id}", f"{PUBLIC_URL}/download", {"fileId": file_id}, "download"
-        )
-
-    def fetch_latest(self, file_id: int) -> bytes:
+    def fetch_latest(self, series: int) -> bytes:
         """Newest file of a series, looked up in the listing. Checked live on 2026-12-22: ``?fileId=``
         answers HTTP 400; files are named ``NASAJSC_Ephemeris_23644_15Day_<UTC>_01.zip``."""
-        records = self.list_files()
-        hits = [r for r in records if f"_{int(file_id)}_" in str(r.get("link", ""))]
+        hits = [r for r in self.list_files() if isinstance(r, dict) and f"_{int(series)}_" in str(r.get("link", ""))]
         if not hits:
-            raise AccessError(f"no public file of series {file_id} is listed")
+            raise AccessError(f"no public file of series {series} is listed")
         return self.fetch_by_name(max(hits, key=lambda r: str(r.get("date", "")))["link"])
+
+    def download(self, name: str) -> bytes:
+        """Download by ``link`` without keeping a copy in the cache (for callers that archive it)."""
+        return self._get(f"{PUBLIC_URL}/download", {"name": name}, "download").content
 
     def fetch_by_name(self, name: str) -> bytes:
         """Download by the ``link`` value of a list_files() record (``?name=``)."""
@@ -637,7 +638,8 @@ def parse_modified_itc(text: str) -> Ephemeris:
 
     Four header lines, the fourth naming the covariance frame (usually UVW = RTN);
     then per epoch one line ``yyyyDOYhhmmss.sss x y z vx vy vz`` and three lines
-    with the 21 lower-triangle covariance values, row by row.
+    with the 21 lower-triangle covariance values, row by row. The handbook does not
+    state that order; real Starlink files confirm it (tests/test_modified_itc.py).
     """
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     header, body = lines[:4], lines[4:]
@@ -697,15 +699,23 @@ def detect_format(text: str) -> str:
     raise FormatError("unrecognised ephemeris format")
 
 
+ZIP_MAGIC = b"PK\x03\x04"
+
+
 def unzip_all(data: bytes, depth: int = 0) -> list[tuple[str, bytes]]:
     """(name, content) of every file in a zip, opening zips inside it (JSC nests them) to depth 3."""
     out = []
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        for info in z.infolist():
-            if info.is_dir() or info.file_size > 200_000_000:
-                continue
-            raw = z.read(info)
-            out += unzip_all(raw, depth + 1) if raw[:2] == b"PK" and depth < 3 else [(info.filename, raw)]
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for info in z.infolist():
+                if info.is_dir():
+                    continue
+                if info.file_size > 200_000_000:
+                    raise FormatError(f"{info.filename} is larger than 200 MB")
+                raw = z.read(info)
+                out += unzip_all(raw, depth + 1) if raw[:4] == ZIP_MAGIC and depth < 3 else [(info.filename, raw)]
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as exc:   # damaged or encrypted
+        raise FormatError(f"unreadable zip: {exc}") from exc
     return out
 
 
@@ -727,7 +737,7 @@ def _unzip(data: bytes) -> bytes:
 
 def parse_ephemeris(data: bytes | str, object_id: str | None = None) -> Ephemeris:
     """Detect the format and parse. object_id selects one object of an OEM. A zip must hold one file."""
-    if isinstance(data, bytes) and data[:2] == b"PK":
+    if isinstance(data, bytes) and data[:4] == ZIP_MAGIC:
         data = _unzip(data)
     if isinstance(data, bytes):
         try:
@@ -1101,16 +1111,16 @@ def verify_live() -> None:
     files = attempt("loadpublicdata", client.list_files)
     if files is not None:
         records = files if isinstance(files, list) else [files]
-        hits = [r for r in records if FOLDER in json.dumps(r).lower()]
-        print(f"loadpublicdata: {len(records)} records, {len(hits)} mention {FOLDER}")
+        hits = [r for r in records if "nasajsc" in json.dumps(r).lower()]
+        print(f"loadpublicdata: {len(records)} records, {len(hits)} mention nasajsc")
         print(json.dumps(hits[:5], indent=1)[:3000])
-    readme = attempt(f"fileId={FILE_README}", lambda: client.fetch(FILE_README))
-    if readme is not None:
-        print(f"--- ReadMe ({len(readme)} bytes) ---")
-        print(readme[:8000].decode("utf-8", "replace"))
+    readme = attempt("ReadMe", lambda: unzip_all(client.fetch_latest(FILE_README)))
+    for name, raw in readme or []:
+        print(f"--- {name} ({len(raw)} bytes) ---")
+        print(raw[:8000].decode("utf-8", "replace"))
     for file_id in (FILE_15DAY, FILE_8WEEK):
         eph = attempt(
-            f"fileId={file_id}", lambda i=file_id: parse_ephemeris(client.fetch(i))
+            f"series {file_id}", lambda i=file_id: parse_ephemeris(client.fetch_latest(i))
         )
         if eph is not None:
             m, t = eph.meta, eph.df["t"]

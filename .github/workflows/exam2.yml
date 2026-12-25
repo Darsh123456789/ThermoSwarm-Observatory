@@ -1,0 +1,87 @@
+name: exam2
+
+# Second held-out test (docs/predictor_holdout_plan_2.md): both orbit fits on 14 periods, then one score.
+# Needs the cache of predictor-data (holdout=2) and the frozen blend_improved.json.
+on:
+  workflow_dispatch:
+    inputs:
+      merge_run_id:
+        description: "only merge and score the parts of an earlier run (its run id)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: exam2
+  cancel-in-progress: false
+
+jobs:
+  window:
+    if: github.event.inputs.merge_run_id == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        w: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        fit: [operational, improved]
+    steps:
+      - uses: actions/checkout@v4
+      - run: test ! -f store/predictor/exam2_result.json && test -f store/predictor/freeze_improved.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/predictor_data
+          key: exam2-data-
+          restore-keys: exam2-data-
+          fail-on-cache-miss: true
+      - env:
+          DATA: /tmp/predictor_data
+          HOLDOUT: "2"
+          ONLY_WINDOWS: ${{ matrix.w }}
+          ONLY_FCST: "1"
+          PHYSCOV: "0"
+          PREDICTOR_FIT: ${{ matrix.fit }}
+          PART_NAME: ${{ matrix.fit }}_w${{ matrix.w }}
+          OUT: /tmp/part
+          WORKERS: "4"
+        run: mkdir -p /tmp/part && python scripts/predictor_validation.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exam2-${{ matrix.fit }}-w${{ matrix.w }}
+          path: /tmp/part/part_*.parquet
+          if-no-files-found: error
+          retention-days: 30
+
+  score:
+    needs: window
+    if: always() && (needs.window.result == 'success' || github.event.inputs.merge_run_id != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: exam2-*
+          path: /tmp/parts
+          run-id: ${{ github.event.inputs.merge_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: PARTS=/tmp/parts python scripts/exam2.py merge && python scripts/exam2.py score
+      - name: Commit
+        run: |
+          git config user.name  "observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add store/predictor/exam2_errors.parquet store/predictor/exam2_result.json
+          git commit -m "Second held-out test: result"
+          for k in 1 2 3 4 5; do git pull --rebase --autostash -q && git push -q && exit 0; sleep 10; done
+          echo "::error::could not push the result"; exit 1

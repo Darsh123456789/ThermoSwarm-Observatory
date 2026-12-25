@@ -98,7 +98,12 @@ class Server:
     def query(self, path):
         self.paths.append(path)
         part = unquote(path).split("/")
-        assert part[:2] == ["class", "gp_history"] and len(part) % 2 == 0
+        assert part[0] == "class" and part[1] in ("gp_history", "satcat") and len(part) % 2 == 0
+        if part[1] == "satcat":                                               # one row per object, no element sets
+            one = {r["NORAD_CAT_ID"]: dict(NORAD_CAT_ID=r["NORAD_CAT_ID"], INTLDES=r["OBJECT_ID"], OBJECT_TYPE=r["OBJECT_TYPE"]) for r in self.rows}
+            q = dict(zip(part[2::2], part[3::2]))
+            assert q["INTLDES"][0] == "^" and q["CURRENT"] == "Y"
+            return [r for _, r in sorted(one.items(), key=lambda x: int(x[0])) if r["INTLDES"].startswith(q["INTLDES"][1:])]
         q = dict(zip(part[2::2], part[3::2]))
         rows = self.rows
         if "NORAD_CAT_ID" in q:
@@ -330,6 +335,15 @@ def test_model_receives_collision_and_rocket_body_arguments(tmp_path):
     assert set(m.calls) == {("collision", 560.0, 11.6, True)}
 
 
+def test_fragments_without_an_element_set_are_left_out(tmp_path):
+    class Hyperbolic(Stub):
+        def cloud_satrecs(self, *a, **kw):
+            sats = super().cloud_satrecs(*a, **kw)
+            return [None, *sats[1:]] if len(sats) > 1 else sats
+    doc, df = B.run(events(), Server(world(n=8).rows), Hyperbolic(), tmp_path, n_clouds=2)
+    assert len(df) == 8 and doc["events"]["synthetic"]["n_simulated_per_cloud"] == 24
+
+
 def test_backpropagated_parent_is_flagged_and_left_out_of_the_main_pool(tmp_path):
     a, b = world(n=30), world(n=30, seed=6, parent_ages=(-0.3, -1.0))
     for r in b.rows:
@@ -373,4 +387,4 @@ def test_print_queries_needs_no_network_or_credentials(capsys, monkeypatch):
     B.main(["--print-queries", "--events", "NOAA-17"])
     out = capsys.readouterr().out
     assert "class/gp_history/NORAD_CAT_ID/27453/EPOCH/2021-02-08--2021-03-20/" in out
-    assert "class/gp_history/OBJECT_ID/%5E2002-032/" in out and "identity" not in out
+    assert "class/satcat/INTLDES/%5E2002-032/" in out and "identity" not in out

@@ -41,6 +41,7 @@ KPML = os.environ.get("KPML", "0") in ("1", "pure")    # ThermoSwarm Kp forecast
 KPML_PURE = os.environ.get("KPML", "0") == "pure"       # ThermoSwarm for all 3 days, no NOAA input
 VNAME = ("pred_kpmlp" if KPML_PURE else "pred_kpml") if KPML else ("pred_fcst2" if CAL else "pred_fcst")
 SUFFIX = (("_kpmlp" if KPML_PURE else "_kpml") if KPML else ("_fcst2" if CAL else "_fcst")) if ONLY_FCST else ""
+SUFFIX += "" if P.FIT_MODE == "operational" else f"_{P.FIT_MODE}"
 _KP = {}
 
 
@@ -177,7 +178,7 @@ def run_one(args):
                     def fnf(env, model=model, dr=drf):
                         m_, lo_, hi_ = ml_multiplier(model, env, dr)
                         return m_, (hi_ - lo_) / (2 * 1.6448536)
-                    ff = P.fit_orbit(lines, drf, span_days=SPAN, horizon_days=7.05, mult_fn=fnf)
+                    ff = P.fit_orbit(lines, drf, span_days=SPAN, horizon_days=7.05, mult_fn=fnf, **P.fit_settings())
                     tt, st = ff.predict((jq[-1] - jd0) * 86400 + 120, mult=ff.extra[0][None])
                     out[VNAME] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
                     fit_info = dict(B=ff.B, rms=ff.rms, n_obs=ff.n_obs, n_sets=ff.n_sets)
@@ -190,7 +191,7 @@ def run_one(args):
                         unc = uncertainty(ff, (jq - jd0) * 86400, sigma_ln=sig, mult_nominal=ff.extra[0], n_ens=16)
                 raise StopIteration
             for name, dr in (("pred_obs", drv), ("pred_persist", P.drivers_persistence(drv, jd0))):
-                fit = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05)
+                fit = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05, **P.fit_settings())
                 tt, st = fit.predict((jq[-1] - jd0) * 86400 + 120)
                 out[name] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
                 if name == "pred_obs":
@@ -201,7 +202,7 @@ def run_one(args):
                         def fn(env, model=model, dr=dr):
                             m_, lo_, hi_ = ml_multiplier(model, env, dr)
                             return m_, (hi_ - lo_) / (2 * 1.6448536)
-                        fit_ml = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05, mult_fn=fn)
+                        fit_ml = P.fit_orbit(lines, dr, span_days=SPAN, horizon_days=7.05, mult_fn=fn, **P.fit_settings())
                         mult, sig_ln = fit_ml.extra
                         tt, st = fit_ml.predict((jq[-1] - jd0) * 86400 + 120, mult=mult[None])
                         out["pred_ml"] = P.hermite(tt, st, (jq - jd0) * 86400)[:, 0]
@@ -215,7 +216,7 @@ def run_one(args):
             pass
         except Exception as ex:                                          # noqa: BLE001
             log(sat, e.epoch, "fit failed:", str(ex)[:120])
-            continue
+            out, fit_info, unc = {"sgp4": rp}, {}, None      # keep SGP4's row: failures must be countable
         final_variant = VNAME if VNAME in out else ("pred_ml" if "pred_ml" in out else "pred_persist")
         for name, rp in out.items():
             dR, dT, dN = errors_at(jq, rp, jd_t[sel], r_t[sel], v_t[sel])
@@ -266,7 +267,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(ROOT / "scripts"))
     from truth_validation import HOLDOUT_WINDOWS, WINDOWS as W
-    WINDOWS = W + HOLDOUT_WINDOWS if os.environ.get("HOLDOUT", "0") == "1" else W
+    WINDOWS = W + HOLDOUT_WINDOWS if os.environ.get("HOLDOUT", "0") in ("1", "2") else W
     ml_dir = os.environ.get("ML_MODEL", str(ROOT / "models" / "density"))
     only = os.environ.get("ONLY_WINDOWS")
     jobs = []

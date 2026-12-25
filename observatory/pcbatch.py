@@ -10,10 +10,11 @@ Inputs (arrays, km and km/s, covariances km^2 in each object's own UVW = RTN fra
   hbr_m          : (n,) combined hard-body radius in metres
 """
 import numpy as np
+from scipy.special import ndtr
 
 SMALL_DISK = 0.05
-_GL_R = np.polynomial.legendre.leggauss(48)
-_GL_T = np.polynomial.legendre.leggauss(96)
+_GL = np.polynomial.legendre.leggauss(16)
+CLIP = 1e-4            # smallest sigma as a fraction of hbr (NASA CARA's eigenvalue clipping)
 
 
 def _unit(a):
@@ -75,17 +76,40 @@ def mahalanobis_2d(m, S):
     return np.sqrt(np.einsum("ni,nij,nj->n", m, Si, m))
 
 
+def disk_integral(m, S, hbr):
+    """Gaussian N(m, S) over the disk of radius hbr, for any S: in principal axes the thin axis is
+    integrated exactly (normal distribution function) and the wide one by Gauss-Legendre in the angle
+    asin(x / hbr), on panels that end where the integrand changes quickly."""
+    w, Q = np.linalg.eigh(S)
+    s = np.sqrt(np.maximum(w, (CLIP * hbr[:, None]) ** 2))
+    mu = np.abs(np.einsum("nji,nj->ni", Q, m))
+    k = np.array([-8.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 4.0, 8.0])
+    a = np.arccos(np.clip((mu[:, :1] + k * s[:, :1]) / hbr[:, None], 0, 1))        # the disk's edge crosses the thin axis
+    b = np.arcsin(np.clip((mu[:, 1:] + k * s[:, 1:]) / hbr[:, None], -1, 1))        # the peak along the wide axis
+    e = np.full((len(m), 1), np.pi / 2)
+    p = np.sort(np.concatenate([-e, -a, a, b, e], axis=1), axis=1)
+    x, wt = _GL
+    half = 0.5 * np.diff(p, axis=1)[:, :, None]
+    th = 0.5 * (p[:, 1:] + p[:, :-1])[:, :, None] + half * x
+    h, s1, s2 = hbr[:, None, None], s[:, 0][:, None, None], s[:, 1][:, None, None]
+    m1, m2 = mu[:, 0][:, None, None], mu[:, 1][:, None, None]
+    c = h * np.cos(th)
+    f = np.exp(-0.5 * ((h * np.sin(th) - m2) / s2) ** 2) / (s2 * np.sqrt(2 * np.pi)) * (ndtr((c - m1) / s1) - ndtr((-c - m1) / s1)) * c
+    return np.sum(f * wt * half, axis=(1, 2))
+
+
 def pc(m, S, hbr, chunk=2000):
     """2-D Pc. Closed form where the disk is small compared with the uncertainty and the density is
-    nearly flat across it; Gauss-Legendre polar quadrature elsewhere."""
-    Si, det = _inv2(S)
-    ok = det > 0
+    nearly flat across it; disk_integral elsewhere. NaN only for undefined input."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        Si, det = _inv2(S)
+    ok = np.isfinite(m).all(1) & np.isfinite(S).all((1, 2)) & np.isfinite(hbr)
     out = np.full(len(m), np.nan)
     tr = S[:, 0, 0] + S[:, 1, 1]
     lam_min = 0.5 * tr - np.sqrt(np.maximum(0.25 * (S[:, 0, 0] - S[:, 1, 1]) ** 2 + S[:, 0, 1] ** 2, 0))
     g = np.einsum("nij,nj->ni", Si, m)
     q = np.einsum("ni,ni->n", m, g)
-    small = ok & (lam_min > 0) & (hbr < SMALL_DISK * np.sqrt(np.maximum(lam_min, 0))) & \
+    small = ok & (det > 0) & (lam_min > 0) & (hbr < SMALL_DISK * np.sqrt(np.maximum(lam_min, 0))) & \
         (hbr * np.linalg.norm(g, axis=1) < 0.1)
     # pi r^2 f(c) with the second-order term of the disk average of the Gaussian:
     # mean over the disk of f = f(c) [1 + r^2/8 (|S^-1 m|^2 - tr S^-1)] + O(r^4)
@@ -94,21 +118,9 @@ def pc(m, S, hbr, chunk=2000):
     out[small] = hbr[small] ** 2 / (2 * np.sqrt(det[small])) * np.exp(-0.5 * q[small]) * \
         (1 + hbr[small] ** 2 / 8 * (g2[small] - trSi[small]))
     idx = np.where(ok & ~small)[0]
-    xr, wr = _GL_R
-    xt, wt = _GL_T
-    th = np.pi * (xt + 1)
-    ct, st = np.cos(th), np.sin(th)
     for a in range(0, len(idx), chunk):
         k = idx[a:a + chunk]
-        h = hbr[k][:, None, None]
-        rr = 0.5 * h * (xr[None, :, None] + 1)                       # (c, R, 1)
-        px = rr * ct[None, None, :] - m[k, 0][:, None, None]
-        py = rr * st[None, None, :] - m[k, 1][:, None, None]
-        Sk = Si[k]
-        qq = Sk[:, 0, 0, None, None] * px ** 2 + 2 * Sk[:, 0, 1, None, None] * px * py + Sk[:, 1, 1, None, None] * py ** 2
-        dens = np.exp(-0.5 * qq) / (2 * np.pi * np.sqrt(det[k]))[:, None, None]
-        W = (wr[None, :, None] * 0.5 * h) * (wt[None, None, :] * np.pi)
-        out[k] = np.sum(W * dens * rr, axis=(1, 2))
+        out[k] = disk_integral(m[k], S[k], hbr[k])
     return out
 
 

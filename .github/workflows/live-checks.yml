@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "jsc, tudelft or truth (empty = all)"
+        description: "jsc, tudelft, sources, truth or cddis (empty = all)"
         required: false
         default: ""
 

@@ -431,3 +431,125 @@ def test_registry_and_argument_checks():
         te.get_truth(25544, "2026-10-22", "2026-10-23")
     with pytest.raises(ValueError, match="after"):
         te.get_truth(41240, "2026-10-23", "2026-10-22")
+
+
+# ------------------------------------------- Sentinel-6 package, reprocessed files
+
+
+def cnes_tar(quality="3_ADJUST_NOMI"):
+    """A Sentinel-6 product: an uncompressed tar with one EOF file and CNES quality flags."""
+    xml = (
+        '<?xml version="1.0"?>\n<Earth_Explorer_File><Data_Block type="xml"><List_of_OSVs count="2">'
+        + "".join(
+            f"<OSV><TAI>TAI=2026-11-15T00:0{k + 1}:00.000000</TAI>"
+            f"<UTC>UTC=2026-11-15T00:0{k}:23.000000</UTC>"
+            '<X unit="m">-1905564.684</X><Y unit="m">+3436798.968</Y><Z unit="m">-6640837.433</Z>'
+            f"<Quality>{quality}</Quality></OSV>"
+            for k in range(2)
+        )
+        + "</List_of_OSVs></Data_Block></Earth_Explorer_File>"
+    ).encode()
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        info = tarfile.TarInfo("S6A_AX____POE__AX.EOF")
+        info.size = len(xml)
+        archive.addfile(info, io.BytesIO(xml))
+    return buffer.getvalue()
+
+
+def cdse_item(name, start, end):
+    return {
+        "Id": "ada04f61-ee1a-4b21-8ffc-e01b1681b20a",
+        "Name": name,
+        "ContentDate": {"Start": start, "End": end},
+        "PublicationDate": "2026-12-07T00:00:00Z",
+    }
+
+
+def cdse_server(items, body):
+    def handler(request):
+        if "cmr.earthdata" in request.url:
+            return cmr_reply()
+        if "identity" in request.url:
+            return 200, {}, b'{"access_token": "abc", "expires_in": 600}'
+        if "catalogue" in request.url:
+            hits = [i for i in items if i["Name"][:17] in request.url]
+            return 200, {}, json.dumps({"value": hits}).encode()
+        return 200, {}, body
+
+    return handler
+
+
+S6A = cdse_item(
+    "S6A_AX____POE__AX_20261114T215923_20261116T015923_20261207T152157_SALP_OPE_NT_003.SEN6",
+    "2026-11-14T21:59:23Z",
+    "2026-11-16T01:59:23Z",
+)
+
+
+def test_sentinel6_from_cdse(web, monkeypatch):
+    """Live result of 2026-12-22: 0 rows, because the tar was read as XML and the error was hidden."""
+    monkeypatch.setenv("CDSE_USER", "someone")
+    monkeypatch.setenv("CDSE_PASS", "secret")
+    web(cdse_server([S6A], cnes_tar()))
+    orbit = te.get_truth(46984, "2026-11-15", "2026-11-16")
+    assert orbit["t"].tolist() == [
+        pd.Timestamp("2026-11-15 00:00:23"),
+        pd.Timestamp("2026-11-15 00:01:23"),
+    ]
+
+
+def test_failure_of_the_second_source_is_not_an_empty_result(web, monkeypatch):
+    monkeypatch.setenv("CDSE_USER", "someone")
+    monkeypatch.setenv("CDSE_PASS", "secret")
+    web(cdse_server([S6A], cnes_tar(quality="SOMETHING_NEW")))
+    with pytest.raises(te.DownloadError, match="unknown Quality flags"):
+        te.get_truth(46984, "2026-11-15", "2026-11-16")
+
+
+def test_degraded_only_file_is_empty_not_an_error():
+    xml = EOF_XML.replace("<Quality>NOMINAL", "<Quality>DEGRADED-SATCLOCK").encode()
+    assert te.parse_eof(xml).empty
+
+
+def test_reprocessed_sentinel3a_names(web):
+    rep = cdse_item(
+        "S3A_REP1_AUX_POEORB_POD__20161216T152136_V20160331T215943_20160401T235943_DGNS.EOF",
+        "2016-03-31T21:59:43Z",
+        "2016-04-01T23:59:43Z",
+    )
+    oper = cdse_item(
+        "S3A_OPER_AUX_POEORB_POD__20160427T072204_V20160401T225943_20160403T005943_DGNS.EOF",
+        "2016-04-01T22:59:43Z",
+        "2016-04-03T00:59:43Z",
+    )
+    fake = web(cdse_server([rep, oper], b""))
+    names = [
+        name
+        for _, name in te._find_cdse(
+            "S3A_OPER_AUX_POEORB", pd.Timestamp("2016-04-01"), pd.Timestamp("2016-04-02T12:00")
+        )
+    ]
+    assert names == [rep["Name"], oper["Name"]]
+    fake.sent.clear()
+    te._find_cdse("S3B_OPER_AUX_POEORB", pd.Timestamp("2018-06-01"), pd.Timestamp("2018-06-02"))
+    assert len(fake.sent) == 1  # no extra search where no reprocessed files exist
+
+
+def test_superseded_cddis_files_that_are_gone(web, monkeypatch):
+    """Live result of 2026-12-22: CMR lists ssas6a20 and ssas6a30 for one arc; the old one is a 404."""
+    monkeypatch.setenv("EARTHDATA_TOKEN", "tok")
+    arc = "b26295.e26305.DG_.sp3.001.Z"
+    listed = [BASE + "ssaja320." + arc, BASE + "ssaja330." + arc, BASE + "ssaja320.b26290.e26295.DG_.sp3.001.Z"]
+
+    def handler(request):
+        if "cmr.earthdata" in request.url:
+            return cmr_reply(*listed)
+        return (200, {}, SP3_Z) if "ssaja330" in request.url else (404, {}, b"")
+
+    fake = web(handler)
+    assert len(te.get_truth(41240, "2026-10-21T23:59", "2026-10-22T00:01")) == 2
+    assert not any("ssaja320." + arc in r.url for r in fake.sent)  # superseded: not even requested
+    del listed[1]
+    with pytest.raises(te.DownloadError, match="404"):
+        te.get_truth(41240, "2026-10-21T23:59", "2026-10-22T00:01")

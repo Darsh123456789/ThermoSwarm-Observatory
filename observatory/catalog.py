@@ -158,6 +158,10 @@ def fetch_catalog():
                      ("celestrak", fetch_celestrak)):
         try:
             cat = fn()
+            age = pd.Timestamp.now("UTC").tz_localize(None).to_julian_date() - float(cat.jd.median()) if cat is not None and len(cat) else 0.0
+            if age > 5:
+                errors.append(f"{name}: element sets {age:.0f} days old")
+                continue
             if cat is not None and len(cat) > 1000:
                 if errors:
                     print("catalogue provider fallback:", "; ".join(errors), flush=True)

@@ -10,8 +10,9 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from observatory.blend import EDGES, Blend                                 # noqa: E402
+from truth_validation import HOLDOUT_WINDOWS, WINDOWS                      # noqa: E402
 
 STORE = ROOT / "store" / "predictor"
 KEY = ["sat", "window", "kind", "epoch_jd", "lead_days"]
@@ -24,6 +25,9 @@ def merge(parts):
     for v in VARS:
         fs = sorted(Path(parts).glob("**/part_*.parquet"))
         d = pd.concat([pd.read_parquet(f, columns=KEY + ["variant", "dR", "dT", "dN"], filters=[("variant", "==", v)]) for f in fs])
+        gone = {w[0] for w in WINDOWS + HOLDOUT_WINDOWS} - set(d.window)
+        if gone:
+            raise ValueError(f"{v}: no predictions for {sorted(gone)}; rerun those jobs before merging")
         d = d.drop_duplicates(KEY).drop(columns="variant").rename(columns={f"d{c}": f"d{c}_{v}" for c in "RTN"})
         W = d if W is None else W.merge(d, on=KEY)
         print(v, len(d), "common", len(W), flush=True)
@@ -52,12 +56,18 @@ def ratio(E, b, cols):
 
 def summary(E, b, cols, groups, n=2000, seed=20261222):
     pt = ratio(E, b, cols)
-    ids = pd.factorize(groups)[0]
-    idx = [np.flatnonzero(ids == g) for g in range(ids.max() + 1)]
+    # satellites of one period share its space weather, and periods share satellites: resample both
+    sat, win = (pd.factorize(np.array([g.split("|", 1)[k] for g in groups]))[0] for k in (0, 1))
+    ns, nw = sat.max() + 1, win.max() + 1
+    idx = {(s, w): i for s in range(ns) for w in range(nw) if len(i := np.flatnonzero((sat == s) & (win == w)))}
     rng = np.random.default_rng(seed)
     B = []
     for _ in range(n):
-        i = np.concatenate([idx[g] for g in rng.integers(0, len(idx), len(idx))])
+        ws = rng.integers(0, nw, nw)
+        pick = [idx[s, w] for s in rng.integers(0, ns, ns) for w in ws if (s, w) in idx]
+        if not pick:
+            continue
+        i = np.concatenate(pick)
         B.append(ratio({c: E[c][i] for c in E}, b[i], cols))
     B = pd.DataFrame(B)
     q = lambda x: [float(v) for v in np.percentile(x, [2.5, 97.5])]

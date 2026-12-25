@@ -38,6 +38,8 @@ def load():
     gfz = os.environ.get("GFZ_FILE")
     text = Path(gfz).read_text() if gfz else requests.get(GFZ_ALL, timeout=300).text
     three, daily = parse_gfz(text)
+    # GFZ Kp since 2010 (CC BY 4.0, https://doi.org/10.5880/Kp.0001), for work that cannot reach kp.gfz.de
+    (ROOT / "store" / "drivers" / "gfz_kp.csv").write_text(three.kp["2010":].round(3).rename_axis("t").to_csv())
     O = pd.read_parquet(ROOT / "store" / "drivers" / "omni_hourly.parquet").set_index("t")
     H = kpml.omni_features(O)
     D = None

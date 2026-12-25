@@ -4,7 +4,7 @@ name: space-weather
 on:
   workflow_dispatch:
   schedule:
-    - cron: "52 */3 * * *"
+    - cron: "52 * * * *"        # GitHub drops many scheduled runs: three tries for each 3-hour issue
 
 permissions:
   contents: write
@@ -19,13 +19,22 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - id: due
+        name: Is this issue still missing from the record?
+        run: |
+          issue=$(date -u -d "@$(( $(date -u +%s) / 10800 * 10800 ))" "+%Y-%m-%d %H:%M:%S")
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && grep -q "^$issue," store/drivers/kp_forecast_log.csv; then echo "due=0" >> "$GITHUB_OUTPUT"; else echo "due=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-python@v5
+        if: steps.due.outputs.due == '1'
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
+        if: steps.due.outputs.due == '1'
       - name: Refresh drivers and forecast
+        if: steps.due.outputs.due == '1'
         run: python -m observatory.space_weather
       - name: Commit
+        if: steps.due.outputs.due == '1'
         run: |
           git config user.name  "observatory-bot"
           git config user.email "observatory-bot@users.noreply.github.com"

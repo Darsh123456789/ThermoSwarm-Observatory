@@ -44,10 +44,6 @@ def encounter_basis(dr, dv):
 
 
 # ---------------------------------------------------------------- Pc
-_GL_R = np.polynomial.legendre.leggauss(64)
-_GL_T = np.polynomial.legendre.leggauss(128)
-
-
 SMALL_DISK = 0.05      # hbr / smallest sigma below which the closed form is used
 
 
@@ -59,24 +55,18 @@ def pc_2d(miss_xy, cov_xy, hbr):
     pi hbr^2 N(0; miss, cov) is used (relative error < ~0.5%)."""
     mu = np.asarray(miss_xy, float)
     S = np.asarray(cov_xy, float)
-    Si = np.linalg.inv(S)
     det = np.linalg.det(S)
+    Si = np.linalg.inv(S) if det > 0 else np.full((2, 2), np.nan)
     lam_min = 0.5 * (S[0, 0] + S[1, 1]) - np.sqrt(0.25 * (S[0, 0] - S[1, 1]) ** 2 + S[0, 1] ** 2)
     g = Si @ mu                                   # gradient of the log-density at the disk centre
-    if lam_min > 0 and hbr < SMALL_DISK * np.sqrt(lam_min) and hbr * np.linalg.norm(g) < 0.1:
+    if det > 0 and lam_min > 0 and hbr < SMALL_DISK * np.sqrt(lam_min) and hbr * np.linalg.norm(g) < 0.1:
         q = mu @ g
         corr = 1 + hbr ** 2 / 8 * (g @ g - np.trace(Si))       # second-order disk-average term
         return float(hbr ** 2 / (2 * np.sqrt(det)) * np.exp(-0.5 * q) * corr)
-    xr, wr = _GL_R
-    xt, wt = _GL_T
-    rr = 0.5 * hbr * (xr + 1)
-    th = np.pi * (xt + 1)
-    Rg, Tg = np.meshgrid(rr, th, indexing="ij")
-    P = np.stack([Rg * np.cos(Tg), Rg * np.sin(Tg)], -1) - mu
-    q = np.einsum("...i,ij,...j->...", P, Si, P)
-    dens = np.exp(-0.5 * q) / (2 * np.pi * np.sqrt(det))
-    W = np.outer(wr * 0.5 * hbr, wt * np.pi)
-    return float(np.sum(W * dens * Rg))
+    if not (np.isfinite(mu).all() and np.isfinite(S).all()):
+        return float("nan")
+    from .pcbatch import disk_integral
+    return float(disk_integral(mu[None], S[None], np.array([float(hbr)]))[0])
 
 
 def is_diluted(miss_xy, cov_xy):
@@ -90,6 +80,8 @@ def is_diluted(miss_xy, cov_xy):
 
 
 def category(pc):
+    if not np.isfinite(pc):
+        return "unknown"                       # never 'low': the probability could not be computed
     return "high" if pc >= C.PC_HIGH else "medium" if pc >= C.PC_MEDIUM else "low"
 
 
