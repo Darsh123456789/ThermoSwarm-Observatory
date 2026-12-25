@@ -1,33 +1,20 @@
-00:40:37 event NOAA-16
-00:40:38 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256682'}]
-00:42:38 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256682'}]
-00:46:39 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256682'}]
-01:02:39 network error HTTPSConnectionPool(host='www.space-track.org', port=443): Read timed out. (read timeout=600)
-01:04:39 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256682'}]
-01:24:39 network error HTTPSConnectionPool(host='www.space-track.org', port=443): Read timed out. (read timeout=600)
-01:27:39 error reply from Space-Track: [{'error': 'Query range out of bounds, please try again later or limit your range further... 0x255256683'}]
-01:51:40 network error HTTPSConnectionPool(host='www.space-track.org', port=443): Read timed out. (read timeout=600)
-Traceback (most recent call last):
-  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 563, in <module>
-    main()
-    ~~~~^^
-  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 557, in main
-    run(ev, st, model, n_clouds=a.clouds, lc_min=a.lc_min, seed=a.seed)
-    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 491, in run
-    results[event.name], df = validate_event(event, st, model, **kw)
-                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 455, in validate_event
-    frags, book = catalogued_fragments(st, event.intl_designator_prefix, event.parent_norad, event.event_utc,
-                  ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-                                       chunk, limit)
-                                       ^^^^^^^^^^^^^
-  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 214, in catalogued_fragments
-    roster = [r for r in st.query(roster_path(prefix)) if re.match(rf"{re.escape(prefix)}[A-Z]", r["OBJECT_ID"] or "")]
-                         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py", line 130, in query
-    rows = client.query(path)
-  File "/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/observatory/spacetrack.py", line 72, in query
-    raise RuntimeError(f"Space-Track query failed after {max_tries} tries: {path[:120]}")
-RuntimeError: Space-Track query failed after 8 tries: class/gp_history/OBJECT_ID/%5E2000-055/predicates/NORAD_CAT_ID,OBJECT_ID,OBJECT_TYPE/distinct/true/orderby/NORAD_CAT_ID%
-seconds: 4504 ok: 0
+03:31:53 event NOAA-16
+03:31:54   query start: class/satcat/INTLDES/%5E2000-055/CURRENT/Y/predicates/NORAD_CAT_ID,INTLDES,OBJECT_TYPE/orderby/NORAD_CAT_ID%20
+03:31:54   query end:   0 s
+03:31:54   query start: class/gp_history/NORAD_CAT_ID/27477,41045,41046,41047,41048,41049,41050,41051,41052,41053,41054,41055,41056,41
+03:34:24 HTTP 500 
+03:36:33   query end:   279 s
+03:36:34   query start: class/gp_history/NORAD_CAT_ID/41243,41244,41245,41246,41247,41248,41249,41250,41251,41252,41253,41254,41255,41
+03:36:37   query end:   4 s
+03:36:38   query start: class/gp_history/NORAD_CAT_ID/41307,41343,41344,41345,41346,41347,41348,41349,41350,41351,41352,41353,41354,41
+03:38:52   query end:   134 s
+03:38:52   query start: class/gp_history/NORAD_CAT_ID/41652,41653,41654,41655,41656,41657,41658,41659,41660,41661,41662,41663,41664,41
+03:38:56   query end:   4 s
+03:38:56   query start: class/gp_history/NORAD_CAT_ID/42332,42333,42334,42335,42336,42337,42338,42339,42340,42341,42342,42343,42344,42
+03:39:00   query end:   4 s
+03:39:00   query start: class/gp_history/NORAD_CAT_ID/42375,42376,42377,42378,42379,42380,42381,42382,42383,42384,42385,42386,42387,42
+03:39:31   query end:   31 s
+03:39:31   query start: class/gp_history/NORAD_CAT_ID/43368/EPOCH/%3E2017-07-17/predicates/NORAD_CAT_ID,OBJECT_ID,OBJECT_TYPE,EPOCH,TL
+03:39:31   query end:   0 s
+03:39:55   457 fragments; inside 95%: sbm 0.98, dv_x0.5 0.96, dv_x2 0.99, parent_only 0.00
+seconds: 484 ok: 1
