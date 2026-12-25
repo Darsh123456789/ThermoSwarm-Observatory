@@ -3,22 +3,22 @@
   "rows": 5388
  },
  "CMEAnalysis": {
-  "rows": 11934
+  "rows": 11947
  },
  "HSS": {
-  "rows": 1378
+  "rows": 1380
  },
  "IPS": {
-  "rows": 2092
+  "rows": 2094
  },
  "GST": {
-  "rows": 483
+  "rows": 485
  },
  "update_outlook": {
-  "rows": 27
+  "rows": 19602
  },
  "backfill_outlook": {
-  "rows": 19602,
+  "rows": 19629,
   "failures": [
    "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2018/10/prf2248.pdf: prf:2248: outlook table not recognized",
    "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2020/06/prf2335.pdf: prf:2335: outlook table not recognized",
@@ -282,11 +282,11 @@
   {
    "endpoint": "CMEAnalysis",
    "year": 2026,
-   "records": 1249,
+   "records": 1260,
    "no_submission_time": 0,
-   "median_lag_h": 6.2833333333,
-   "within_24h": 0.9879903923,
-   "within_72h": 0.9991993595
+   "median_lag_h": 6.3166666667,
+   "within_24h": 0.9880952381,
+   "within_72h": 0.9992063492
   },
   {
    "endpoint": "HSS",
@@ -408,11 +408,11 @@
   {
    "endpoint": "HSS",
    "year": 2026,
-   "records": 78,
+   "records": 80,
    "no_submission_time": 0,
    "median_lag_h": 13.125,
-   "within_24h": 0.7307692308,
-   "within_72h": 0.9487179487
+   "within_24h": 0.725,
+   "within_72h": 0.9375
   },
   {
    "endpoint": "IPS",
@@ -534,11 +534,11 @@
   {
    "endpoint": "IPS",
    "year": 2026,
-   "records": 112,
+   "records": 113,
    "no_submission_time": 0,
-   "median_lag_h": 9.1833333333,
-   "within_24h": 0.7767857143,
-   "within_72h": 0.9196428571
+   "median_lag_h": 9.1166666667,
+   "within_24h": 0.7787610619,
+   "within_72h": 0.9203539823
   }
  ]
 }
