@@ -3,19 +3,19 @@
   "rows": 5388
  },
  "CMEAnalysis": {
-  "rows": 11947
+  "rows": 11950
  },
  "HSS": {
-  "rows": 1380
+  "rows": 1381
  },
  "IPS": {
-  "rows": 2094
+  "rows": 2095
  },
  "GST": {
   "rows": 485
  },
  "update_outlook": {
-  "rows": 19602
+  "rows": 19629
  },
  "backfill_outlook": {
   "rows": 19629,
@@ -282,11 +282,11 @@
   {
    "endpoint": "CMEAnalysis",
    "year": 2026,
-   "records": 1260,
+   "records": 1263,
    "no_submission_time": 0,
    "median_lag_h": 6.3166666667,
-   "within_24h": 0.9880952381,
-   "within_72h": 0.9992063492
+   "within_24h": 0.9881235154,
+   "within_72h": 0.9992082344
   },
   {
    "endpoint": "HSS",
