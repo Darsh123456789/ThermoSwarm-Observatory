@@ -137,7 +137,7 @@ def live_scores():
     """Prospective record: every logged forecast against the observed Kp, beside NOAA's."""
     if not LOG.exists():
         return {}
-    L = pd.read_csv(LOG, parse_dates=["issue", "valid"])
+    L = pd.read_csv(LOG, parse_dates=["issue", "valid"]).drop_duplicates(["issue", "valid"])      # the first one stands
     three = pd.read_csv(C.STORE / "drivers_3h.csv", index_col=0, parse_dates=True)
     L["y"] = three.kp.reindex(L.valid).to_numpy()
     L = L.dropna(subset=["y"])

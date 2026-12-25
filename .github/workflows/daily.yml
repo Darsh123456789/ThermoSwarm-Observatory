@@ -51,9 +51,6 @@ jobs:
           TRACSS_OMM_URL: ${{ vars.TRACSS_OMM_URL }}
         run: python -m observatory.pipeline
 
-      - name: Tests
-        run: python -m pytest -q tests
-
       - name: Commit results
         run: |
           git config user.name  "observatory-bot"
@@ -61,7 +58,13 @@ jobs:
           git add store registry docs
           git diff --cached --quiet && exit 0
           git commit -m "Daily run $(date -u +%Y-%m-%d)"
-          git push
+          # other jobs push while this one runs; both may have refreshed the same driver files (keep this run's)
+          for k in 1 2 3 4 5; do git pull --rebase -X theirs -q && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep $((RANDOM % 20 + 5)); done
+          echo "::error::could not push the daily results"; exit 1
+
+      # after the commit: a failing test must be seen, but must not cost a day of results
+      - name: Tests
+        run: python -m pytest -q tests
 
       - name: Private alert (issue in this private repository)
         if: always()
