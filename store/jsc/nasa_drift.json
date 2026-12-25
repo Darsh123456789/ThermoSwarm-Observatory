@@ -1,0 +1,18 @@
+{
+ "series": 23644,
+ "issues": 1,
+ "unreadable": 0,
+ "reference_hours": 24.0,
+ "sign": "prediction - reference; radial, along-track, cross-track; km",
+ "first_issue": "2026-12-23 19:40:48+00:00",
+ "last_issue": "2026-12-23 19:40:48+00:00",
+ "file_start_minus_issue_h": -7.68,
+ "last_issue_steps_s": {
+  "240": 5399,
+  "180": 1,
+  "60": 1
+ },
+ "last_issue_events": {
+  "step, no velocity change": 2
+ }
+}
