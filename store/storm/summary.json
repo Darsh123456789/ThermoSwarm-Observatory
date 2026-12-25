@@ -1,45 +1,45 @@
 {
- "storms": 41,
+ "storms": 48,
  "storm_classes": {
-  "G1": 24,
-  "G2": 11,
-  "G3": 4,
-  "G4": 2
+  "G1": 27,
+  "G2": 13,
+  "G3": 6,
+  "G5": 2
  },
- "objects": 5394,
- "element_sets": 4952068,
- "predictions": 6873007,
- "predictions_crossing_storms": 2608015,
+ "objects": 5471,
+ "element_sets": 5084222,
+ "predictions": 7055441,
+ "predictions_crossing_storms": 3376935,
  "coverage_storm_predictions": {
-  "R": 0.9122297992917986,
-  "R_standard": 0.8767902025103383,
-  "T": 0.9022701173114418,
-  "T_standard": 0.874188990477432,
-  "N": 0.9059027651298018,
-  "N_standard": 0.8976091011746482
+  "R": 0.9131529034464685,
+  "R_standard": 0.8751207826031594,
+  "T": 0.9002642929165057,
+  "T_standard": 0.8770100697822137,
+  "N": 0.9075042901329163,
+  "N_standard": 0.9011038115924648
  },
  "coverage_quiet_predictions": {
-  "R": 0.8999991090252925,
-  "R_standard": 0.8999991090252925,
-  "T": 0.8999991090252925,
-  "T_standard": 0.8999991090252925,
-  "N": 0.8999991090252925,
-  "N_standard": 0.8999991090252925
+  "R": 0.8999996194107064,
+  "R_standard": 0.8999996194107064,
+  "T": 0.899999347561211,
+  "T_standard": 0.899999347561211,
+  "N": 0.8999996194107064,
+  "N_standard": 0.8999996194107064
  },
  "risk_changes": {
-  "storms": 40,
-  "approaches": 522081,
-  "changed": 88,
-  "changed_up": 25,
-  "changed_down": 63,
-  "newly_diluted": 19187,
+  "storms": 47,
+  "approaches": 681100,
+  "changed": 75,
+  "changed_up": 27,
+  "changed_down": 48,
+  "newly_diluted": 16492,
   "note": "sample-vs-sample screening (stratified sample, not the full catalogue); rule fitted without the storm being counted"
  },
  "leave_one_storm_out": {
-  "storms": 41,
-  "T_standard_mean": 0.8726224717127856,
-  "T_corrected_mean": 0.8991441816142499,
-  "R_standard_mean": 0.8776995101998152,
-  "R_corrected_mean": 0.9111096413323533
+  "storms": 48,
+  "T_standard_mean": 0.8762530180041838,
+  "T_corrected_mean": 0.8982930671008669,
+  "R_standard_mean": 0.875766058308789,
+  "R_corrected_mean": 0.9117695322999854
  }
 }
