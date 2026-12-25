@@ -1,0 +1,92 @@
+could not be fitted within 10 m, of 1174
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 1 fragment(s) whose element set could not be fitted within 10 m, of 1222
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1214
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 6 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1214
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1155
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1199
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 8 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1188
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 7 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1186
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1181
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1207
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1193
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 7 hyperbolic fragment(s) and 1 fragment(s) whose element set could not be fitted within 10 m, of 1193
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1206
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 0 hyperbolic fragment(s) and 1 fragment(s) whose element set could not be fitted within 10 m, of 1206
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 4 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1206
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 6 hyperbolic fragment(s) and 1 fragment(s) whose element set could not be fitted within 10 m, of 1220
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1204
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1202
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 3 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1202
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 4 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1217
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1156
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 4 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1156
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1205
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 4 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1205
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1239
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 3 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1239
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1265
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 7 hyperbolic fragment(s) and 1 fragment(s) whose element set could not be fitted within 10 m, of 1265
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1169
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 5 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1169
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 4 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1213
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1227
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 3 hyperbolic fragment(s) and 1 fragment(s) whose element set could not be fitted within 10 m, of 1227
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1202
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 4 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1202
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1234
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 6 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1234
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 6 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1171
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 3 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1191
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1167
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 3 hyperbolic fragment(s) and 1 fragment(s) whose element set could not be fitted within 10 m, of 1167
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 2 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1192
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 3 hyperbolic fragment(s) and 2 fragment(s) whose element set could not be fitted within 10 m, of 1192
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 1 hyperbolic fragment(s) and 0 fragment(s) whose element set could not be fitted within 10 m, of 1168
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+/home/runner/work/ThermoSwarm-Observatory/ThermoSwarm-Observatory/scripts/breakup_validation.py:328: RuntimeWarning: cloud_satrecs: None returned for 5 hyperbolic fragment(s) and 1 fragment(s) whose element set could not be fitted within 10 m, of 1168
+  sats = model.cloud_satrecs(event.event_utc, rs, vs, f.am_m2kg.to_numpy(), cd=2.2)
+03:58:44   656 fragments; inside 95%: sbm 0.98, dv_x0.5 0.96, dv_x2 0.99, parent_only 0.00
+seconds: 739 ok: 1
