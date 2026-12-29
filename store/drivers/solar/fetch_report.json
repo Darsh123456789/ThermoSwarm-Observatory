@@ -1,21 +1,21 @@
 {
  "FLR": {
-  "rows": 5388
+  "rows": 5389
  },
  "CMEAnalysis": {
-  "rows": 11962
+  "rows": 11964
  },
  "HSS": {
-  "rows": 1381
+  "rows": 1383
  },
  "IPS": {
-  "rows": 2097
+  "rows": 2098
  },
  "GST": {
   "rows": 485
  },
  "update_outlook": {
-  "rows": 19656
+  "rows": 19683
  },
  "backfill_outlook": {
   "rows": 19683,
@@ -156,10 +156,10 @@
   {
    "endpoint": "FLR",
    "year": 2026,
-   "records": 369,
+   "records": 370,
    "no_submission_time": 0,
-   "median_lag_h": 1.4166666667,
-   "within_24h": 0.9972899729,
+   "median_lag_h": 1.45,
+   "within_24h": 0.9972972973,
    "within_72h": 1.0
   },
   {
@@ -282,11 +282,11 @@
   {
    "endpoint": "CMEAnalysis",
    "year": 2026,
-   "records": 1273,
+   "records": 1275,
    "no_submission_time": 0,
    "median_lag_h": 6.3166666667,
-   "within_24h": 0.9882168107,
-   "within_72h": 0.999214454
+   "within_24h": 0.9882352941,
+   "within_72h": 0.9992156863
   },
   {
    "endpoint": "HSS",
@@ -408,11 +408,11 @@
   {
    "endpoint": "HSS",
    "year": 2026,
-   "records": 80,
+   "records": 82,
    "no_submission_time": 0,
-   "median_lag_h": 13.125,
-   "within_24h": 0.725,
-   "within_72h": 0.9375
+   "median_lag_h": 13.7166666667,
+   "within_24h": 0.7195121951,
+   "within_72h": 0.9390243902
   },
   {
    "endpoint": "IPS",
@@ -534,11 +534,11 @@
   {
    "endpoint": "IPS",
    "year": 2026,
-   "records": 113,
+   "records": 114,
    "no_submission_time": 0,
-   "median_lag_h": 9.1166666667,
-   "within_24h": 0.7787610619,
-   "within_72h": 0.9203539823
+   "median_lag_h": 9.1833333333,
+   "within_24h": 0.7807017544,
+   "within_72h": 0.9210526316
   }
  ]
 }
