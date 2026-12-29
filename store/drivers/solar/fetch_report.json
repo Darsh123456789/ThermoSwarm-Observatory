@@ -18,7 +18,7 @@
   "rows": 19656
  },
  "backfill_outlook": {
-  "rows": 19656,
+  "rows": 19683,
   "failures": [
    "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2018/10/prf2248.pdf: prf:2248: outlook table not recognized",
    "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2020/06/prf2335.pdf: prf:2335: outlook table not recognized",
