@@ -3,7 +3,7 @@
   "rows": 5389
  },
  "CMEAnalysis": {
-  "rows": 11964
+  "rows": 11966
  },
  "HSS": {
   "rows": 1383
@@ -282,11 +282,11 @@
   {
    "endpoint": "CMEAnalysis",
    "year": 2026,
-   "records": 1275,
+   "records": 1276,
    "no_submission_time": 0,
    "median_lag_h": 6.3166666667,
-   "within_24h": 0.9882352941,
-   "within_72h": 0.9992156863
+   "within_24h": 0.9882445141,
+   "within_72h": 0.9992163009
   },
   {
    "endpoint": "HSS",
