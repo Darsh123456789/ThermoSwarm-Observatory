@@ -274,8 +274,8 @@ CMEAnalysis,2026Q3,2026-12-29T08:28:09.192965+00:00,https://ccmc.gsfc.nasa.gov/D
 HSS,2026Q3,2026-12-29T08:28:11.344662+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,29
 IPS,2026Q3,2026-12-29T08:28:12.600091+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,77
 GST,2026Q3,2026-12-29T08:28:13.991839+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,4
-FLR,2026Q4,2026-12-30T08:02:44.144084+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,68
-CMEAnalysis,2026Q4,2026-12-30T08:02:45.184277+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,255
-HSS,2026Q4,2026-12-30T08:02:46.625774+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,61
-IPS,2026Q4,2026-12-30T08:02:47.470266+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,45
-GST,2026Q4,2026-12-30T08:02:48.324648+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,4
+FLR,2026Q4,2026-12-30T20:19:47.544272+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,70
+CMEAnalysis,2026Q4,2026-12-30T20:19:48.373424+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,260
+HSS,2026Q4,2026-12-30T20:19:49.455152+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,62
+IPS,2026Q4,2026-12-30T20:19:50.115509+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,45
+GST,2026Q4,2026-12-30T20:19:50.780243+00:00,https://ccmc.gsfc.nasa.gov/DONKI-API/get,4
