@@ -1,9 +1,9 @@
 {
  "FLR": {
-  "rows": 5391
+  "rows": 5392
  },
  "CMEAnalysis": {
-  "rows": 11971
+  "rows": 11972
  },
  "HSS": {
   "rows": 1384
@@ -156,10 +156,10 @@
   {
    "endpoint": "FLR",
    "year": 2026,
-   "records": 372,
+   "records": 373,
    "no_submission_time": 0,
-   "median_lag_h": 1.5583333333,
-   "within_24h": 0.997311828,
+   "median_lag_h": 1.5833333333,
+   "within_24h": 0.9973190349,
    "within_72h": 1.0
   },
   {
@@ -282,11 +282,11 @@
   {
    "endpoint": "CMEAnalysis",
    "year": 2026,
-   "records": 1281,
+   "records": 1282,
    "no_submission_time": 0,
-   "median_lag_h": 6.3333333333,
-   "within_24h": 0.9882903981,
-   "within_72h": 0.9992193599
+   "median_lag_h": 6.325,
+   "within_24h": 0.988299532,
+   "within_72h": 0.9992199688
   },
   {
    "endpoint": "HSS",
