@@ -502,7 +502,7 @@
    "along": {
     "median": 15.9271,
     "rms": 21.6266,
-    "median_abs": 17.1506,
+    "median_abs": 17.1505,
     "p90_abs": 29.7917
    },
    "cross": {
@@ -543,7 +543,7 @@
     "p90_abs": 0.2552
    },
    "distance": {
-    "median": 29.2582,
+    "median": 29.2581,
     "p90": 39.719
    },
    "resolved": null
@@ -563,9 +563,9 @@
    },
    "along": {
     "median": 31.793,
-    "rms": 31.9055,
+    "rms": 31.9054,
     "median_abs": 31.793,
-    "p90_abs": 33.7825
+    "p90_abs": 33.7824
    },
    "cross": {
     "median": -0.0011,
