@@ -1,12 +1,12 @@
 {
  "FLR": {
-  "rows": 5393
+  "rows": 5394
  },
  "CMEAnalysis": {
-  "rows": 11973
+  "rows": 11976
  },
  "HSS": {
-  "rows": 1386
+  "rows": 1388
  },
  "IPS": {
   "rows": 2098
@@ -164,6 +164,15 @@
    "within_72h": 1.0
   },
   {
+   "endpoint": "FLR",
+   "year": 2027,
+   "records": 1,
+   "no_submission_time": 0,
+   "median_lag_h": 11.2333333333,
+   "within_24h": 1.0,
+   "within_72h": 1.0
+  },
+  {
    "endpoint": "CMEAnalysis",
    "year": 2013,
    "records": 429,
@@ -288,6 +297,15 @@
    "median_lag_h": 6.3333333333,
    "within_24h": 0.9883086516,
    "within_72h": 0.9992205768
+  },
+  {
+   "endpoint": "CMEAnalysis",
+   "year": 2027,
+   "records": 2,
+   "no_submission_time": 0,
+   "median_lag_h": 11.3416666667,
+   "within_24h": 1.0,
+   "within_72h": 1.0
   },
   {
    "endpoint": "HSS",
