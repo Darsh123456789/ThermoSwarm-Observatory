@@ -1,6 +1,6 @@
 {
  "FLR": {
-  "rows": 5392
+  "rows": 5393
  },
  "CMEAnalysis": {
   "rows": 11973
@@ -22,9 +22,10 @@
   "failures": [
    "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2018/10/prf2248.pdf: prf:2248: outlook table not recognized",
    "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2020/06/prf2335.pdf: prf:2335: outlook table not recognized",
-   "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2025/08/prf2608.pdf: prf:2608: outlook table not recognized"
+   "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2025/08/prf2608.pdf: prf:2608: outlook table not recognized",
+   "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2027/01/: HTTP 404 from https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/weekly_reports/PRFs_of_SGD/2027/01/"
   ],
-  "n_failures": 3
+  "n_failures": 4
  },
  "availability": [
   {
@@ -156,10 +157,10 @@
   {
    "endpoint": "FLR",
    "year": 2026,
-   "records": 373,
+   "records": 374,
    "no_submission_time": 0,
-   "median_lag_h": 1.5833333333,
-   "within_24h": 0.9973190349,
+   "median_lag_h": 1.6083333333,
+   "within_24h": 0.9973262032,
    "within_72h": 1.0
   },
   {
