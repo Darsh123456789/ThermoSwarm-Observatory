@@ -1,9 +1,9 @@
 {
  "FLR": {
-  "rows": 5395
+  "rows": 5396
  },
  "CMEAnalysis": {
-  "rows": 11978
+  "rows": 11983
  },
  "HSS": {
   "rows": 1388
@@ -166,9 +166,9 @@
   {
    "endpoint": "FLR",
    "year": 2027,
-   "records": 2,
+   "records": 3,
    "no_submission_time": 0,
-   "median_lag_h": 6.375,
+   "median_lag_h": 11.2333333333,
    "within_24h": 1.0,
    "within_72h": 1.0
   },
@@ -301,9 +301,9 @@
   {
    "endpoint": "CMEAnalysis",
    "year": 2027,
-   "records": 4,
+   "records": 6,
    "no_submission_time": 0,
-   "median_lag_h": 8.5083333333,
+   "median_lag_h": 9.675,
    "within_24h": 1.0,
    "within_72h": 1.0
   },
